@@ -173,3 +173,4 @@ dialog[open]{animation:sube .36s cubic-bezier(.25,1.25,.5,1)}dialog[open]::backd
 @keyframes llega{0%{transform:translateY(-22px) scale(.94);opacity:0}60%{transform:rotate(-1deg)}80%{transform:rotate(.8deg)}100%{transform:none}}
 @keyframes sube{from{transform:translateY(60px) scale(.96);opacity:0}to{transform:none;opacity:1}}
 @keyframes fondo{from{opacity:0}}
+.perdidas{display:grid;gap:14px}.perdidas .mov b{color:var(--rojo);font-size:20px}

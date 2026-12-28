@@ -197,16 +197,36 @@ function retratar() {
   }
   return { quien: yo?.quien, tab: ui.tab, dia: ui.dia, mes: ui.mes, ninos, piden: new Set(D.ninos.flatMap((n) => n.solicitudes.filter((x) => x.estado === "pendiente").map((x) => x.id))) };
 }
+// La primera vez que al niño le aparece una tarea "no la hiciste": ventanita y silbido.
+// Cada teléfono recuerda cuáles ya mostró, así que sale aunque la app estuviera cerrada.
+let mostrando = null, vistas = [];
+try { vistas = JSON.parse(localStorage.getItem("tareas-perdidas-vistas")) || []; } catch (e) { /* queda en memoria */ }
+function revisarPerdidas() {
+  if (PANEL || yo?.rol !== "nino" || !hayDatos || hoja.open || document.hidden) return;
+  const n = D.ninos.find((x) => x.id === yo.quien);
+  if (!n) return;
+  const marca = (h) => `${n.id}/${h.id}/${h.en}`;
+  const l = n.hechos.filter((h) => h.anulada && h.multa && Date.now() - h.en < 7 * 864e5 && !vistas.includes(marca(h))).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  if (!l.length) return;
+  mostrando = l.map(marca);
+  const s = saldo(n);
+  abrirHoja(`<div class="perdidas"><h2 class="con">${cara(n.id)}${L("Perdiste", "You lost")} ${cred(l.reduce((a, h) => a + h.multa, 0))}</h2>
+    <ul class="mov">${l.map((h) => `<li><span>${esc(h.titulo)}<small>${L("No la hiciste", "Not done")}, ${L(larga(h.fecha).toLowerCase(), larga(h.fecha))}</small></span><b>−${h.multa}</b></li>`).join("")}</ul>
+    <p>${s < 0 ? L(`Ahora debes ${cred(-s)}.`, `Now you owe ${cred(-s)}.`) : L(`Te quedan ${cred(s)}.`, `You have ${cred(s)} left.`)}</p>
+    <button class="gran f-${n.color}" data-a="cerrar">${L("Entendido", "Got it")}</button></div>`);
+  sonido.fiuPronto();
+}
 function pintar() {
   const a = foto;
   dibujar();
   const b = foto = retratar();
+  revisarPerdidas();
   if (!a || !b || a.quien !== b.quien) return;
   const adulto = yo?.rol === "adulto";
   // En el teléfono del niño y en el iPad. En el del adulto suena al tocar el botón.
   if (!adulto) {
     const cambios = Object.keys(b.ninos).filter((k) => a.ninos[k]).map((k) => [a.ninos[k], b.ninos[k]]);
-    if (cambios.some(([x, y]) => y.multas > x.multas)) sonido.fiu();
+    if (cambios.some(([x, y]) => y.multas > x.multas)) { if (PANEL) sonido.fiu(); }
     else if (cambios.some(([x, y]) => y.saldo > x.saldo && [...y.hechos].some((h) => !x.hechos.has(h)))) sonido.caja();
   }
   if (!juego.animado()) return;
@@ -317,6 +337,11 @@ async function abrirPanel() {
   if (uno) uno.escuchar((m) => { D = armar(m); for (const l of Object.values(lados)) l.estado = "listo"; pintar(); });
   setInterval(() => { if (iso() !== ui.hoy && !hoja.open) return location.reload(); const e = $("#reloj"); if (e) e.textContent = ahora(); }, 15000);
 }
+
+hoja.addEventListener("close", () => {
+  if (mostrando) { vistas = [...vistas, ...mostrando].slice(-100); mostrando = null; try { localStorage.setItem("tareas-perdidas-vistas", JSON.stringify(vistas)); } catch (e) { /* queda en memoria */ } }
+  setTimeout(revisarPerdidas); // por si llegó otra mientras había una ventana abierta
+});
 
 // ---------- Acciones ----------
 const nino = (id) => D.ninos.find((n) => n.id === id);
@@ -442,6 +467,7 @@ document.addEventListener("submit", (e) => { e.preventDefault(); Promise.resolve
 document.addEventListener("touchstart", () => {}, { passive: true });
 // Una tarea con hora se vence mientras la pantalla está abierta
 setInterval(() => { if (!document.hidden && !hoja.open && yo?.rol === "adulto" && hayDatos && ui.tab === "calendario") pintar(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) revisarPerdidas(); });
 // Al volver a la app otro día, que "hoy" sea hoy
 document.addEventListener("visibilitychange", () => { if (!document.hidden && ui.hoy !== iso()) { if (PANEL) return location.reload(); ui.dia = iso(); pintar(); } });
 

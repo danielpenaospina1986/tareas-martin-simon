@@ -1,10 +1,11 @@
 // Sonidos hechos en el momento, sin archivos. En iPhone respetan el modo silencio.
-let ctx = null;
+let ctx = null, pendiente = null;
 // El navegador solo deja sonar después de un toque: cada toque lo despierta (iPhone lo duerme al salir de la app)
 function despertar() {
   try {
     ctx ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state !== "running") ctx.resume().catch(() => {});
+    const listo = () => { if (pendiente && ctx.state === "running") { const q = pendiente; pendiente = null; q(ctx, ctx.currentTime + .02); } };
+    if (ctx.state === "running") listo(); else ctx.resume().then(listo, () => {});
   } catch (e) { /* sin audio */ }
 }
 for (const x of ["touchend", "click"]) document.addEventListener(x, despertar, { capture: true, passive: true });
@@ -48,5 +49,7 @@ export function fiuEn(c, t) {
     o.connect(g).connect(c.destination); o.start(u); o.stop(u + dura + .02);
   });
 }
+// Al abrir la app todavía no hay permiso para sonar: queda pendiente para el primer toque
+export const fiuPronto = () => { pendiente = fiuEn; despertar(); };
 export const caja = () => tocar(cajaEn);
 export const fiu = () => tocar(fiuEn);
