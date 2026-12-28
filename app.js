@@ -1,0 +1,260 @@
+import { abrir, armar, iso, sumarDias, nuevoId, nuevaClave, idClave, modoPrueba, NINOS, ADULTOS, IDIOMA_NINOS } from "./datos.js";
+
+const MIN = 15; // un crédito = 15 minutos
+let lang = "es";
+const L = (es, en) => (lang === "en" ? en : es);
+const LOC = () => L("es", "en-US");
+// En qué se pueden usar los créditos. Para agregar otra actividad, basta una línea aquí.
+const ACTIVIDADES = { xbox: ["Xbox", "Xbox"], celular: ["Celular o tablet", "Phone or tablet"], vr: ["VR", "VR"], calle: ["Jugar en la calle con los amigos", "Playing outside with friends"] };
+const act = (k) => (ACTIVIDADES[k] ? L(...ACTIVIDADES[k]) : k);
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const DIAS = () => L("DLMMJVS", "SMTWTFS"), ORDEN = [1, 2, 3, 4, 5, 6, 0];
+const nombreDia = (i) => new Date(2026, 0, 4 + i).toLocaleDateString(LOC(), { weekday: "long" });
+const fecha = (f) => new Date(f + "T12:00");
+const larga = (f) => f === iso() ? L("Hoy", "Today") : f === sumarDias(iso(), -1) ? L("Ayer", "Yesterday") : f === sumarDias(iso(), 1) ? L("Mañana", "Tomorrow")
+  : fecha(f).toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase());
+const hora = (h) => { const [a, b] = h.split(":").map(Number); return `${a % 12 || 12}:${String(b).padStart(2, "0")} ${a < 12 ? L("a. m.", "AM") : L("p. m.", "PM")}`; };
+const tiempo = (c) => { const m = Math.abs(c) * MIN, h = Math.floor(m / 60); return (c < 0 ? "−" : "") + ([h && `${h} h`, (m % 60 || !h) && `${m % 60} min`].filter(Boolean).join(" ")); };
+const cred = (n) => `${n} ${Math.abs(n) === 1 ? L("crédito", "credit") : L("créditos", "credits")}`;
+
+let store, yo = null, D = armar({}), cerrar = () => {}, hayDatos = false, error = "";
+const ui = { tab: "calendario", dia: iso(), mes: false, hoy: iso() };
+
+// ---------- Cuentas ----------
+const toca = (t, f) => f >= t.desde && (!t.hasta || f <= t.hasta) && !(t.excepto || []).includes(f)
+  && (t.dias.length ? t.dias.includes(fecha(f).getDay()) : f === t.desde);
+const suma = (l) => l.reduce((a, x) => a + x.creditos, 0);
+const saldo = (n) => suma(n.hechos.filter((h) => !h.anulada)) + suma(n.ajustes) - suma(n.solicitudes.filter((s) => s.estado !== "negada"));
+function delDia(n, f) {
+  const l = n.tareas.filter((t) => toca(t, f)).map((t) => ({ ...t, hecho: n.hechos.find((h) => h.id === `${t.id}_${f}`) }));
+  // Lo que se hizo sigue apareciendo aunque la tarea ya no exista
+  n.hechos.filter((h) => h.fecha === f && !l.some((t) => t.id === h.tarea)).forEach((h) => l.push({ id: h.tarea, titulo: h.titulo, creditos: h.creditos, hora: "", hecho: h, vieja: true }));
+  return l.sort((a, b) => (a.hora || "99").localeCompare(b.hora || "99") || a.titulo.localeCompare(b.titulo));
+}
+
+const cara = (id) => (NINOS[id] ? `<img class="cara" src="iconos/cara-${id}.png" alt="" width="256" height="256">` : "");
+
+// ---------- Relojes: cada cuarto es un crédito ----------
+const CUARTOS = ["M20 20V3A17 17 0 0 1 37 20Z", "M20 20H37A17 17 0 0 1 20 37Z", "M20 20V37A17 17 0 0 1 3 20Z", "M20 20H3A17 17 0 0 1 20 3Z"];
+const reloj = (n) => `<svg class="reloj" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/>${CUARTOS.map((d, i) => `<path d="${d}" class="${i < n ? "si" : ""}"/>`).join("")}</svg>`;
+function relojes(c, max = 6) {
+  const total = Math.max(1, Math.ceil(c / 4)), ver = Math.min(total, max);
+  let s = ""; for (let i = 0; i < ver; i++) s += reloj(Math.max(0, Math.min(4, c - i * 4)));
+  return `<span class="relojes">${s}${total > ver ? `<b>+${total - ver}</b>` : ""}</span>`;
+}
+
+// ---------- Calendario ----------
+function calendario(ninos, mes) {
+  const f = fecha(ui.dia), lunes = (x) => sumarDias(x, -((fecha(x).getDay() + 6) % 7));
+  const primero = iso(new Date(f.getFullYear(), f.getMonth(), 1)), ultimo = iso(new Date(f.getFullYear(), f.getMonth() + 1, 0));
+  let d = lunes(mes ? primero : ui.dia); const fin = mes ? sumarDias(lunes(ultimo), 6) : sumarDias(d, 6);
+  let celdas = "";
+  for (; d <= fin; d = sumarDias(d, 1)) {
+    const marcas = ninos.map((n) => {
+      const l = delDia(n, d), h = l.filter((t) => t.hecho && !t.hecho.anulada).length;
+      return l.length ? `<i class="m-${n.color}"><u style="width:${h / l.length * 100}%"></u></i>` : "";
+    }).join("");
+    celdas += `<button data-a="dia" data-f="${d}" class="${mes && d.slice(0, 7) !== ui.dia.slice(0, 7) ? "fuera" : ""} ${d === ui.hoy ? "hoy" : ""}" aria-pressed="${d === ui.dia}" aria-label="${esc(larga(d))}"><b>${+d.slice(8)}</b><span>${marcas}</span></button>`;
+  }
+  const titulo = f.toLocaleDateString(LOC(), { month: "long", year: "numeric" }).replace(/^./, (c) => c.toUpperCase());
+  return `<section class="cal"><div class="cal-top"><h2>${titulo}</h2>
+    <button class="ic" data-a="mover" data-n="-1" aria-label="${mes ? L("Mes anterior", "Previous month") : L("Semana anterior", "Previous week")}">‹</button>
+    <button class="ic" data-a="mover" data-n="1" aria-label="${mes ? L("Mes siguiente", "Next month") : L("Semana siguiente", "Next week")}">›</button></div>
+    <div class="dias">${ORDEN.map((i) => `<span>${DIAS()[i]}</span>`).join("")}</div><div class="rejilla">${celdas}</div>
+    <div class="cal-pie">${ui.dia !== ui.hoy ? `<button class="txt" data-a="dia" data-f="${ui.hoy}">${L("Volver a hoy", "Back to today")}</button>` : ""}<button class="txt" data-a="mes">${mes ? L("Ver semana", "Show week") : L("Ver mes", "Show month")}</button></div></section>`;
+}
+
+// ---------- Pantallas ----------
+const idiomas = () => `<button class="txt" data-a="idioma" lang="${L("en", "es")}">${L("English", "Español")}</button>`;
+function vEntrar() {
+  if (modoPrueba) return `<section class="entrar">${relojes(7)}<h1>${L("¿Quién va a entrar?", "Who is this?")}</h1>
+    <p>${L("Versión de prueba: los datos son de ejemplo y se quedan en este teléfono.", "Test version: the data is made up and stays on this phone.")}</p>
+    ${Object.entries(NINOS).map(([id, n]) => `<button class="gran f-${n.color}" data-a="soy" data-rol="nino" data-v="${id}"><span class="con cen">${cara(id)}${n.nombre}</span></button>`).join("")}
+    ${Object.keys(ADULTOS).map((a) => `<button class="gran claro" data-a="soy" data-rol="adulto" data-v="${a}">${a}</button>`).join("")}${idiomas()}</section>`;
+  return `<section class="entrar">${relojes(7)}<h1>${L("Tareas y créditos", "Tasks and credits")}</h1>${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
+    <form data-f="codigo"><label for="codigo">${L("Tu clave", "Your key")}</label><input id="codigo" name="codigo" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="${L("palabra-palabra-123", "word-word-123")}" required><button class="gran f-simon">${L("Entrar", "Sign in")}</button></form>${idiomas()}</section>`;
+}
+
+function vNino(n) {
+  const s = saldo(n), l = delDia(n, ui.dia), pend = n.solicitudes.filter((x) => x.estado === "pendiente").sort((a, b) => a.en - b.en);
+  const resp = n.solicitudes.filter((x) => x.estado !== "pendiente" && x.fecha === ui.hoy).sort((a, b) => b.resuelta - a.resuelta)[0];
+  const marcable = ui.dia === ui.hoy || ui.dia === sumarDias(ui.hoy, -1);
+  const falta = l.filter((t) => !t.hecho).length;
+  return `<div class="nino f-${n.color}"><header class="saldo"><div class="fila"><h1 class="con">${cara(n.id)}${L("Hola", "Hi")}, ${esc(n.nombre)}</h1><span class="acc">${idiomas()}<button class="txt" data-a="salir">${L("Salir", "Sign out")}</button></span></div>
+    ${relojes(s)}<p class="cuanto"><strong>${tiempo(s)}</strong> ${L("para usar", "to spend")}<br>${s > 0 ? L(`Tienes ${cred(s)}. Cada uno vale ${MIN} minutos.`, `You have ${cred(s)}. Each one is worth ${MIN} minutes.`) : L(`Completa una tarea y ganas créditos de ${MIN} minutos.`, `Finish a task to earn ${MIN}-minute credits.`)}</p>
+    <button class="gran sol" data-a="usar" ${s > 0 ? "" : "disabled"}>${L("Usar mis créditos", "Use my credits")}</button></header>
+    <div class="cuerpo">
+    ${pend.map((x) => `<section class="nota"><h2>${L("Pediste", "You asked for")} ${tiempo(x.creditos)}: ${esc(act(x.para))}</h2><p>${L("Falta que un adulto lo apruebe.", "Waiting for a grown-up to approve it.")}</p><div class="fila">
+      <a class="bot" href="sms:?&body=${encodeURIComponent(L(`Hola, soy ${n.nombre}. Quiero usar ${cred(x.creditos)}: ${tiempo(x.creditos)}, ${act(x.para)}. ¿Me lo apruebas en la página?`, `Hi, it's ${n.nombre}. I want to use ${cred(x.creditos)}: ${tiempo(x.creditos)}, ${act(x.para)}. Can you approve it on the page?`))}">${L("Avisar por iMessage", "Tell them on iMessage")}</a>
+      <button class="txt" data-a="cancelar" data-id="${x.id}">${L("Cancelar", "Cancel")}</button></div></section>`).join("")}
+    ${resp ? `<section class="nota ${resp.estado}"><h2>${resp.estado === "aprobada" ? `${L("Aprobado", "Approved")}: ${tiempo(resp.creditos)}, ${esc(act(resp.para))}` : `${L("Esta vez no", "Not this time")}: ${tiempo(resp.creditos)}, ${esc(act(resp.para))}`}</h2><p>${L("Respondió", "Answered by")} ${esc(resp.por)}.${resp.estado === "negada" ? L(" Tus créditos siguen contigo.", " You keep your credits.") : ""}</p></section>` : ""}
+    ${calendario([n], ui.mes)}
+    <section><h2>${larga(ui.dia)}</h2>${l.length ? `<p class="sub">${falta ? L(`Te ${falta === 1 ? "falta" : "faltan"} ${falta}`, `${falta} to go`) : L("Completaste todo", "All done")}</p>` : ""}<ul class="tareas">
+    ${l.map((t) => `<li><button class="tarea ${t.hecho ? (t.hecho.anulada ? "anulada" : "hecha") : ""}" data-a="marcar" data-id="${t.id}" ${marcable && !t.hecho?.anulada && !(t.vieja) ? "" : "disabled"} aria-pressed="${!!t.hecho}">
+      <span class="caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l5 5L20 7"/></svg></span><span class="que"><b>${esc(t.titulo)}</b><small>${t.hecho?.anulada ? L("Un adulto la quitó: no quedó hecha", "A grown-up undid it: not finished") : t.hora ? hora(t.hora) : L("Durante el día", "Any time")}</small></span><span class="vale">${relojes(t.creditos, 2)}<small>${tiempo(t.creditos)}</small></span></button></li>`).join("") || `<li class="vacio">${L("No hay tareas para este día.", "No tasks for this day.")}</li>`}</ul>
+    ${l.length && ui.dia > ui.hoy ? `<p class="sub">${L("Las podrás marcar cuando llegue el día.", "You can check these off when the day comes.")}</p>` : ""}</section></div></div>`;
+}
+
+function vAdulto() {
+  const pend = D.ninos.flatMap((n) => n.solicitudes.filter((s) => s.estado === "pendiente").map((s) => ({ ...s, n }))).sort((a, b) => a.en - b.en);
+  const cuerpo = !D.ninos.length ? `<section class="nota"><h2>${L("Falta crear a la familia", "Set up the family")}</h2><p>${L("Se crean Martín, Simón, Natalia y Chad, cada uno con su clave.", "This adds Martín, Simón and the other adults, each with a key.")}</p><button class="gran f-simon" data-a="crear">${L("Crear a la familia", "Set up the family")}</button></section>`
+    : { calendario: vCal, creditos: vCreditos, familia: vFamilia }[ui.tab]();
+  return `<div class="adulto"><header class="fila"><h1>${{ calendario: L("Tareas", "Tasks"), creditos: L("Créditos", "Credits"), familia: L("Familia", "Family") }[ui.tab]}</h1><span class="acc">${idiomas()}<button class="txt" data-a="salir">${L("Salir", "Sign out")} (${esc(yo.quien)})</button></span></header>
+    <div class="cuerpo">${pend.map((s) => `<section class="pide f-${s.n.color}"><div class="con">${cara(s.n.id)}${relojes(s.creditos, 3)}</div><h2>${esc(s.n.nombre)} ${L("quiere", "wants")} ${tiempo(s.creditos)}: ${esc(act(s.para))}</h2><p>${L(`Usa ${cred(s.creditos)}. Le quedarían ${saldo(s.n)}.`, `Uses ${cred(s.creditos)}, leaving ${saldo(s.n)}.`)}</p><div class="fila">
+      <button class="gran sol" data-a="resolver" data-n="${s.n.id}" data-id="${s.id}" data-v="aprobada">${L("Aprobar", "Approve")}</button><button class="gran borde" data-a="resolver" data-n="${s.n.id}" data-id="${s.id}" data-v="negada">${L("No aprobar", "Don't approve")}</button></div></section>`).join("")}
+    ${cuerpo}</div>
+    <nav>${[["calendario", L("Tareas", "Tasks")], ["creditos", L("Créditos", "Credits")], ["familia", L("Familia", "Family")]].map(([k, v]) => `<button data-a="tab" data-v="${k}" aria-current="${ui.tab === k}">${v}</button>`).join("")}</nav></div>`;
+}
+const vCal = () => `${calendario(D.ninos, !ui.mes)}<div class="fila"><h2>${larga(ui.dia)}</h2><button class="bot" data-a="nueva">${L("Poner tarea", "Add task")}</button></div>
+  <div class="dos">${D.ninos.map((n) => `<section class="col c-${n.color}"><h3 class="con">${cara(n.id)}${esc(n.nombre)}</h3><ul class="tareas">${delDia(n, ui.dia).map((t) => `<li><button class="tarea ${t.hecho ? (t.hecho.anulada ? "anulada" : "hecha") : ""}" data-a="editar" data-n="${n.id}" data-id="${t.id}">
+    <span class="caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l5 5L20 7"/></svg></span><span class="que"><b>${esc(t.titulo)}</b><small>${t.hecho ? (t.hecho.anulada ? L("Anulada", "Undone") : L("Hecha", "Done")) : L("Pendiente", "To do")}, ${t.hora ? hora(t.hora) : L("durante el día", "any time")}</small></span><span class="vale"><small>${cred(t.creditos)}</small></span></button></li>`).join("") || `<li class="vacio">${L("Sin tareas este día.", "No tasks this day.")}</li>`}</ul></section>`).join("")}</div>`;
+
+const vCreditos = () => D.ninos.map((n) => {
+  const s = saldo(n);
+  const mov = [...n.hechos.filter((h) => !h.anulada).map((h) => ({ en: h.en, t: h.titulo, c: h.creditos })), ...n.ajustes.map((a) => ({ en: a.en, t: `${L("Ajuste de", "Adjusted by")} ${a.por}${a.nota ? ": " + a.nota : ""}`, c: a.creditos })),
+    ...n.solicitudes.filter((x) => x.estado === "aprobada").map((x) => ({ en: x.resuelta, t: `${act(x.para)}, ${L("aprobó", "approved by")} ${x.por}`, c: -x.creditos }))].sort((a, b) => b.en - a.en).slice(0, 12);
+  return `<section class="c-${n.color} cuenta"><div class="fila"><h2 class="con">${cara(n.id)}${esc(n.nombre)}</h2><button class="bot" data-a="ajustar" data-n="${n.id}">${L("Dar o quitar", "Give or take")}</button></div>
+    <div class="fila izq">${relojes(s)}<p><strong>${cred(s)}</strong><br>${tiempo(s)}</p></div>
+    <ul class="mov">${mov.map((m) => `<li><span>${esc(m.t)}<small>${larga(iso(new Date(m.en)))}</small></span><b>${m.c > 0 ? "+" : ""}${m.c}</b></li>`).join("") || `<li class="vacio">${L("Aún no hay movimientos.", "Nothing here yet.")}</li>`}</ul></section>`;
+}).join("");
+
+const vFamilia = () => `<p>${L("Cada quien escribe su clave una sola vez en su teléfono.", "Each person types their key once on their phone.")}</p>
+  ${[...D.codigos].sort((a, b) => a.rol === b.rol ? a.quien.localeCompare(b.quien) : a.rol === "nino" ? -1 : 1).map((c) => {
+    const n = D.dispositivos.filter((d) => d.codigo === c.id).length, mia = yo.codigo === c.id;
+    return `<section class="${c.rol === "nino" ? "c-" + c.quien : ""}"><h2 class="con">${cara(c.quien)}${esc(NINOS[c.quien]?.nombre || c.quien)}</h2><p class="codigo">${esc(c.clave || c.id)}</p>
+    <p class="sub">${c.rol === "adulto" ? L("Administrador", "Admin") + ", " : ""}${n} ${n === 1 ? L("aparato conectado", "device connected") : L("aparatos conectados", "devices connected")}</p>
+    ${mia ? "" : `<div class="acc"><button class="txt" data-a="cambiar" data-id="${c.id}">${L("Cambiar clave", "Change key")}</button>${c.rol === "adulto" ? `<button class="txt rojo" data-a="quitar" data-id="${c.id}">${L("Quitar", "Remove")}</button>` : ""}</div>`}</section>`;
+  }).join("")}
+  <section><h2>${L("Agregar otro adulto", "Add another adult")}</h2><form data-f="adulto"><label for="an">${L("Nombre", "Name")}</label><input id="an" name="nombre" maxlength="30" required><button class="bot">${L("Crear clave", "Create key")}</button></form></section>
+  ${modoPrueba ? `<button class="txt" data-a="reiniciar">${L("Volver a los datos de ejemplo", "Reset the sample data")}</button>` : ""}`;
+
+function pintar() {
+  ui.hoy = iso(); document.documentElement.lang = lang; document.documentElement.dataset.quien = yo?.rol === "nino" ? yo.quien : "casa";
+  const foco = document.activeElement?.id, viejos = foco && $("#app").contains(document.activeElement) ? [...$("#app").querySelectorAll("input")].map((i) => [i.id, i.value]) : [];
+  const nino = yo?.rol === "nino" && D.ninos.find((n) => n.id === yo.quien);
+  $("#app").innerHTML = !yo ? vEntrar() : !hayDatos ? `<p class="cargando">${L("Abriendo el calendario…", "Opening the calendar…")}</p>` : yo.rol === "adulto" ? vAdulto()
+    : nino ? vNino(nino) : `<p class="cargando">${L("Este aparato ya no está conectado.", "This device is no longer connected.")} <button class="txt" data-a="salir">${L("Entrar otra vez", "Sign in again")}</button></p>`;
+  viejos.forEach(([id, v]) => { const e = document.getElementById(id); if (e) e.value = v; });
+  if (foco) document.getElementById(foco)?.focus();
+  $("meta[name=theme-color]").content = nino ? (nino.color === "martin" ? "#d3000f" : "#1546c8") : "#ffffff";
+}
+let reloj1; const aviso = (t) => { const a = $("#aviso"); a.textContent = t; a.className = "ver"; clearTimeout(reloj1); reloj1 = setTimeout(() => (a.className = ""), 3500); };
+
+// ---------- Hojas ----------
+const hoja = $("#hoja");
+function abrirHoja(html) { hoja.innerHTML = html; hoja.showModal(); }
+function hojaUsar(n) {
+  const s = saldo(n);
+  abrirHoja(`<form data-f="usar" class="f-${n.color} usar"><h2>${L("¿Cuánto tiempo quieres usar?", "How much time do you want?")}</h2><output id="dibujo">${relojes(1, 4)}</output><p class="cuanto"><strong id="tt">${tiempo(1)}</strong></p>
+    <div class="paso"><button type="button" data-a="paso" data-n="-1" aria-label="${L("Menos", "Less")}">−</button><input id="cuantos" name="c" type="number" readonly min="1" max="${Math.min(s, 40)}" value="1" aria-label="${L("Créditos", "Credits")}"><button type="button" data-a="paso" data-n="1" aria-label="${L("Más", "More")}">+</button></div>
+    <fieldset class="uno"><legend>${L("¿En qué los vas a usar?", "What are they for?")}</legend>${Object.keys(ACTIVIDADES).map((k, i) => `<label class="op"><input type="radio" name="para" value="${k}" ${i ? "" : "checked"}><span>${act(k)}</span></label>`).join("")}</fieldset>
+    <button class="gran sol">${L("Pedir permiso", "Ask permission")}</button><button type="button" class="txt" data-a="cerrar">${L("Cancelar", "Cancel")}</button></form>`);
+}
+function hojaTarea(n, t) {
+  const h = t?.hecho, rep = t?.dias?.length ? "semana" : "no";
+  abrirHoja(`<form data-f="tarea" data-n="${n?.id || ""}" data-id="${t?.id || ""}"><h2>${t ? L("Tarea de ", "Task for ") + esc(n.nombre) : L("Nueva tarea", "New task")}</h2>
+    ${h ? `<p>${h.anulada ? L("Anulada: no le da créditos.", "Undone: it earns no credits.") : L(`La marcó como hecha y ganó ${cred(h.creditos)}.`, `Marked as done and earned ${cred(h.creditos)}.`)}</p><button type="button" class="bot" data-a="anular" data-n="${n.id}" data-id="${h.id}" data-v="${h.anulada ? "" : 1}">${h.anulada ? L("Sí la hizo: devolver créditos", "It was done: give credits back") : L("No la hizo: quitar créditos", "Not done: take credits back")}</button>` : ""}
+    ${t?.vieja ? "" : `${t ? "" : `<fieldset><legend>${L("¿Para quién?", "Who is it for?")}</legend>${D.ninos.map((x) => `<label class="op"><input type="checkbox" name="quien" value="${x.id}" ${D.ninos[0] === x ? "checked" : ""}><span class="con cen">${cara(x.id)}${esc(x.nombre)}</span></label>`).join("")}</fieldset>`}
+    <label for="tt1">${L("¿Qué tiene que hacer?", "What needs doing?")}</label><input id="tt1" name="titulo" maxlength="80" value="${esc(t?.titulo)}" placeholder="${L("Tender la cama", "Make your bed")}" required>
+    <label for="tc">${L(`Créditos (${MIN} minutos cada uno)`, `Credits (${MIN} minutes each)`)}</label><select id="tc" name="creditos">${[1, 2, 3, 4, 6, 8].map((c) => `<option value="${c}" ${c === (t?.creditos || 1) ? "selected" : ""}>${cred(c)}, ${tiempo(c)}</option>`).join("")}</select>
+    <label for="th">${L("Hora (opcional)", "Time (optional)")}</label><input id="th" name="hora" type="time" value="${esc(t?.hora)}">
+    <fieldset><legend>${L("¿Cuándo?", "When?")}</legend><label class="op"><input type="radio" name="rep" value="no" ${rep === "no" ? "checked" : ""}><span>${L("Solo un día", "One day")}</span></label><label class="op"><input type="radio" name="rep" value="semana" ${rep === "semana" ? "checked" : ""}><span>${L("Se repite", "Repeats")}</span></label></fieldset>
+    <div class="si-no"><label for="tf">${L("Día", "Day")}</label><input id="tf" name="desde" type="date" value="${t?.dias?.length ? ui.dia : t?.desde || ui.dia}" required></div>
+    <fieldset class="si-semana"><legend>${L("Días de la semana", "Days of the week")}</legend><div class="semana">${ORDEN.map((i) => `<label class="op"><input type="checkbox" name="dias" value="${i}" aria-label="${nombreDia(i)}" ${!t?.dias?.length || t.dias.includes(i) ? "checked" : ""}><span>${DIAS()[i]}</span></label>`).join("")}</div></fieldset>
+    <button class="gran f-simon">${t ? L("Guardar cambios", "Save changes") : L("Poner tarea", "Add task")}</button>
+    ${t ? `<div class="fila">${t.dias.length ? `<button type="button" class="txt rojo" data-a="qdia" data-n="${n.id}" data-id="${t.id}">${L("Quitar solo este día", "Remove this day only")}</button><button type="button" class="txt rojo" data-a="qtodo" data-n="${n.id}" data-id="${t.id}">${L("Quitar de aquí en adelante", "Remove from here on")}</button>` : `<button type="button" class="txt rojo" data-a="qtodo" data-n="${n.id}" data-id="${t.id}">${L("Quitar tarea", "Remove task")}</button>`}</div>` : ""}`}
+    <button type="button" class="txt" data-a="cerrar">${L("Cerrar", "Close")}</button></form>`);
+}
+function hojaAjuste(n) {
+  abrirHoja(`<form data-f="ajuste" data-n="${n.id}"><h2>${L("Créditos de", "Credits for")} ${esc(n.nombre)}</h2><fieldset><legend>${L("¿Qué quieres hacer?", "What do you want to do?")}</legend><label class="op"><input type="radio" name="s" value="1" checked><span>${L("Dar", "Give")}</span></label><label class="op"><input type="radio" name="s" value="-1"><span>${L("Quitar", "Take")}</span></label></fieldset>
+    <label for="ax">${L("Créditos", "Credits")}</label><input id="ax" name="c" type="number" min="1" max="40" value="1" inputmode="numeric" required><label for="ay">${L("Motivo (opcional)", "Reason (optional)")}</label><input id="ay" name="nota" maxlength="60"><button class="gran f-simon">${L("Guardar", "Save")}</button><button type="button" class="txt" data-a="cerrar">${L("Cancelar", "Cancel")}</button></form>`);
+}
+
+// ---------- Acciones ----------
+const nino = (id) => D.ninos.find((n) => n.id === id);
+const tarea = (n, id) => nino(n).tareas.find((t) => t.id === id);
+const guardarClave = (d) => { const clave = nuevaClave(); return store.poner("codigos/" + idClave(clave), { ...d, clave }); };
+const elegido = () => { try { return localStorage.getItem("tareas-idioma"); } catch (e) { return null; } };
+function entrar(q) {
+  cerrar(); if (q) lang = (!modoPrueba && elegido()) || q.idioma || "es"; yo = q; hayDatos = false; error = ""; ui.dia = iso(); ui.mes = false; ui.tab = "calendario";
+  if (q) cerrar = store.escuchar((m) => { D = armar(m); hayDatos = true; pintar(); }, q, (e) => { console.error(e); aviso(L("No se pudo leer el calendario. Revisa la conexión.", "Couldn't load the calendar. Check your connection.")); }) || (() => {});
+  pintar(); scrollTo(0, 0);
+}
+const D0 = () => { let r; store.escuchar((m) => { r = armar(m); }); return r; }; // solo modo prueba
+const A = {
+  soy: (d) => { const c = D0().codigos.find((x) => x.quien === d.v); entrar({ rol: d.rol, quien: d.v, idioma: c?.idioma || ADULTOS[d.v] || IDIOMA_NINOS, codigo: c?.id }); },
+  idioma: () => { lang = L("en", "es"); try { localStorage.setItem("tareas-idioma", lang); } catch (e) { /* solo por ahora */ } pintar(); },
+  salir: async () => { if (!modoPrueba && yo && !hoja.open) return abrirHoja(`<h2>${L("¿Salir?", "Sign out?")}</h2><p>${L("Para volver a entrar vas a necesitar tu clave.", "You will need your key to get back in.")}</p><button class="gran f-simon" data-a="salir">${L("Salir", "Sign out")}</button><button class="txt" data-a="cerrar">${L("Quedarme", "Stay")}</button>`); hoja.close(); entrar(null); await store.salir?.(); },
+  cerrar: () => hoja.close(),
+  tab: (d) => { ui.tab = d.v; pintar(); scrollTo(0, 0); },
+  dia: (d) => { ui.dia = d.f; pintar(); },
+  mes: () => { ui.mes = !ui.mes; pintar(); },
+  mover: (d) => {
+    if (yo.rol === "adulto" ? !ui.mes : ui.mes) { const f = fecha(ui.dia); ui.dia = iso(new Date(f.getFullYear(), f.getMonth() + +d.n, 1)); if (ui.dia.slice(0, 7) === ui.hoy.slice(0, 7)) ui.dia = ui.hoy; }
+    else ui.dia = sumarDias(ui.dia, 7 * d.n);
+    pintar();
+  },
+  marcar: async (d) => {
+    const n = nino(yo.quien), t = tarea(n.id, d.id), id = `${t.id}_${ui.dia}`, r = `ninos/${n.id}/hechos/${id}`;
+    if (n.hechos.some((h) => h.id === id)) {
+      if (saldo(n) < t.creditos) return aviso(L("Ya pediste esos créditos, no se puede desmarcar.", "You already used those credits, so it can't be undone."));
+      return store.borrar(r);
+    }
+    aviso(L(`Ganaste ${cred(t.creditos)}: ${tiempo(t.creditos)} más.`, `You earned ${cred(t.creditos)}: ${tiempo(t.creditos)} more.`));
+    await store.poner(r, { tarea: t.id, fecha: ui.dia, titulo: t.titulo, creditos: t.creditos, anulada: false, en: Date.now() });
+  },
+  usar: () => hojaUsar(nino(yo.quien)),
+  paso: (d) => { const i = $("#cuantos"), v = Math.max(1, Math.min(+i.max, +i.value + +d.n)); i.value = v; $("#dibujo").innerHTML = relojes(v, 4); $("#tt").textContent = tiempo(v); },
+  cancelar: (d) => store.borrar(`ninos/${yo.quien}/solicitudes/${d.id}`),
+  resolver: async (d) => { const n = nino(d.n); aviso(d.v === "aprobada" ? L(`Aprobaste el tiempo de ${n.nombre}.`, `Approved for ${n.nombre}.`) : L(`No lo aprobaste. ${n.nombre} conserva sus créditos.`, `Not approved. ${n.nombre} keeps the credits.`)); await store.poner(`ninos/${d.n}/solicitudes/${d.id}`, { estado: d.v, por: yo.quien, resuelta: Date.now(), fecha: iso() }); },
+  nueva: () => hojaTarea(),
+  editar: (d) => { const n = nino(d.n); hojaTarea(n, delDia(n, ui.dia).find((t) => t.id === d.id)); },
+  anular: async (d) => { hoja.close(); await store.poner(`ninos/${d.n}/hechos/${d.id}`, { anulada: !!d.v }); },
+  qdia: async (d) => { hoja.close(); aviso(L("Tarea quitada de ese día.", "Removed for that day.")); await store.poner(`ninos/${d.n}/tareas/${d.id}`, { excepto: [...(tarea(d.n, d.id).excepto || []), ui.dia] }); },
+  qtodo: async (d) => { const t = tarea(d.n, d.id), r = `ninos/${d.n}/tareas/${d.id}`; hoja.close(); aviso(L("Tarea quitada.", "Task removed.")); await (t.dias.length && t.desde < ui.dia ? store.poner(r, { hasta: sumarDias(ui.dia, -1) }) : store.borrar(r)); },
+  ajustar: (d) => hojaAjuste(nino(d.n)),
+  crear: async () => {
+    for (const [id, n] of Object.entries(NINOS)) { await guardarClave({ rol: "nino", quien: id, idioma: IDIOMA_NINOS }); await store.poner("ninos/" + id, n); }
+    for (const [quien, idioma] of Object.entries(ADULTOS)) if (!D.codigos.some((c) => c.quien === quien)) await guardarClave({ rol: "adulto", quien, idioma });
+  },
+  cambiar: async (d) => { const { id, clave, ...c } = D.codigos.find((x) => x.id === d.id); await guardarClave(c); await A.quitar(d); aviso(L("Clave nueva lista.", "New key ready.")); },
+  quitar: async (d) => { const t = D.dispositivos.filter((x) => x.codigo === d.id); await store.borrar("codigos/" + d.id); for (const x of t) await store.borrar("dispositivos/" + x.id); },
+  reiniciar: () => { store.reiniciar(); aviso(L("Volvieron los datos de ejemplo.", "Sample data restored.")); }
+};
+const F = {
+  codigo: async (f) => {
+    try { const q = await store.entrar(idClave(f.get("codigo"))); if (q) return entrar(q); error = L("Esa clave no existe. Revísala con un adulto.", "That key doesn't exist. Check it with a grown-up."); }
+    catch (e) { console.error(e); error = L("No se pudo entrar. Revisa la conexión.", "Couldn't sign in. Check your connection."); }
+    pintar();
+  },
+  usar: async (f) => { hoja.close(); aviso(L("Pedido enviado. Avísale a un adulto.", "Request sent. Let a grown-up know.")); await store.poner(`ninos/${yo.quien}/solicitudes/${nuevoId()}`, { creditos: +f.get("c"), para: f.get("para"), estado: "pendiente", en: Date.now(), fecha: iso() }); },
+  tarea: async (f, form) => {
+    const n = form.dataset.n, id = form.dataset.id, quien = id ? [n] : f.getAll("quien"), rep = f.get("rep") === "semana", dias = rep ? f.getAll("dias").map(Number) : [];
+    if (!quien.length) return aviso(L("Elige para quién es la tarea.", "Choose who the task is for."));
+    if (rep && !dias.length) return aviso(L("Elige al menos un día de la semana.", "Choose at least one day."));
+    const t = id && tarea(n, id), doc = { titulo: f.get("titulo").trim(), creditos: +f.get("creditos"), hora: f.get("hora"), dias };
+    if (!doc.titulo) return aviso(L("Escribe qué tiene que hacer.", "Write what needs doing."));
+    hoja.close(); aviso(id ? L("Cambios guardados.", "Changes saved.") : L("Tarea puesta.", "Task added."));
+    if (t) return store.poner(`ninos/${n}/tareas/${id}`, { ...doc, desde: rep ? (t.dias.length ? t.desde : ui.dia) : f.get("desde"), hasta: rep ? t.hasta : "", excepto: rep ? t.excepto || [] : [] });
+    for (const q of quien) await store.poner(`ninos/${q}/tareas/${nuevoId()}`, { ...doc, desde: rep ? ui.dia : f.get("desde"), hasta: "", excepto: [], por: yo.quien });
+  },
+  ajuste: async (f, form) => { hoja.close(); aviso(L("Créditos actualizados.", "Credits updated.")); await store.poner(`ninos/${form.dataset.n}/ajustes/${nuevoId()}`, { creditos: +f.get("c") * +f.get("s"), nota: f.get("nota").trim(), por: yo.quien, en: Date.now() }); },
+  adulto: async (f, form) => { const quien = f.get("nombre").trim(); if (!quien) return; form.reset(); await guardarClave({ rol: "adulto", quien, idioma: lang }); aviso(L(`Clave de ${quien} lista.`, `${quien}'s key is ready.`)); }
+};
+const fallo = (e) => { console.error(e); aviso(L("No se guardó. Revisa la conexión e intenta otra vez.", "Not saved. Check your connection and try again.")); };
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b && !b.disabled) Promise.resolve(A[b.dataset.a](b.dataset)).catch(fallo); else if (e.target === hoja) hoja.close(); });
+document.addEventListener("submit", (e) => { e.preventDefault(); Promise.resolve(F[e.target.dataset.f](new FormData(e.target), e.target)).catch(fallo); });
+// Al volver a la app otro día, que "hoy" sea hoy
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ui.hoy !== iso()) { ui.dia = iso(); pintar(); } });
+
+(async () => {
+  lang = elegido() || (/^es/i.test(navigator.language) ? "es" : "en");
+  try { store = await abrir(); entrar(modoPrueba ? null : await store.sesion()); }
+  catch (e) {
+    console.error(e);
+    if (store) { error = L("No hay conexión. Intenta otra vez.", "No connection. Try again."); yo = null; pintar(); }
+    else $("#app").innerHTML = `<p class="cargando">${L("No se pudo abrir. Revisa la conexión y vuelve a entrar.", "Couldn't open. Check your connection and try again.")}</p>`;
+  }
+  if (!modoPrueba) navigator.serviceWorker?.register("sw.js").catch(() => {});
+})();
