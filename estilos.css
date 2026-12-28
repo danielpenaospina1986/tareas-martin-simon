@@ -143,3 +143,33 @@ a.txt{color:inherit;display:inline-flex;align-items:center}.op small{color:inher
 /* Lista del adulto: el círculo aprueba, el resto abre la tarea */
 .abrir{flex:1;display:flex;align-items:center;gap:14px;text-align:start;min-height:48px}button.caja{position:relative;padding:0}button.caja::after{content:"";position:absolute;inset:-8px}
 .par .bot.claro{grid-column:1/-1;background:var(--suave);color:var(--ink)}
+
+/* ---------- Carácter de juego ---------- */
+/* Los botones son teclas: tienen canto y se hunden al tocarlos */
+.gran,.bot,.paso button{--canto:light-dark(rgb(22 27 43/.2),rgb(0 0 0/.5));--alto:5px;box-shadow:inset 0 1px 1px rgb(255 255 255/.35),0 var(--alto) 0 var(--canto);margin-bottom:var(--alto);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.bot,.paso button{--alto:4px}.bot{--canto:light-dark(#5b6480,#8d95aa)}
+.gran.sol{--canto:#b57f00;box-shadow:inset 0 2px 1px rgb(255 255 255/.7),0 var(--alto) 0 var(--canto)}
+.gran.f-martin{--canto:#8c0010}.gran.f-simon{--canto:#0b2c85}.gran.peligro{--canto:#6e0818}.gran.borde{--canto:rgb(0 0 0/.35)}.bot.no{--canto:color-mix(in srgb,var(--rojo) 45%,transparent);box-shadow:0 var(--alto) 0 var(--canto)}.par .bot.claro{--canto:light-dark(rgb(22 27 43/.16),rgb(255 255 255/.16));box-shadow:0 var(--alto) 0 var(--canto)}.paso button{--canto:rgb(0 0 0/.35)}
+.gran:active:not(:disabled),.bot:active,.paso button:active{transform:translateY(var(--alto));box-shadow:inset 0 1px 1px rgb(255 255 255/.2),0 0 0 var(--canto)}
+.adulto nav button{position:relative}.adulto nav [aria-current=true]{background:none}
+.pastilla{position:absolute;inset-block:5px;width:calc((100% - 10px)/3);border-radius:999px;background:var(--suave)}
+.vuela,.chispa{position:fixed;z-index:9;width:26px;height:26px;pointer-events:none}.chispa{width:15px;height:15px}
+dialog[open]~.vuela{z-index:0}
+.vuela svg,.chispa svg{display:block;width:100%;height:100%;fill:var(--sol);stroke:#161b2b;stroke-width:1.6;stroke-linejoin:round}.chispa svg{stroke:none}.chispa.c1 svg{fill:light-dark(#fff,#fff);stroke:#161b2b;stroke-width:1}.chispa.c2 svg{fill:#36c6f0}
+.reloj path{transform-origin:20px 20px}
+@media(prefers-reduced-motion:no-preference){
+.gran,.bot,.paso button,.ic,.adulto nav button,.rejilla button,.op span,.caja,.txt{transition:transform .28s cubic-bezier(.3,1.9,.5,1),box-shadow .16s,background-color .16s}
+.gran:active,.bot:active,.paso button:active,.ic:active,.adulto nav button:active,.rejilla button:active,.op:active span,.tarea:active .caja,.txt:active{transition-duration:.05s}
+.ic:active,.adulto nav button:active,.rejilla button:active{transform:scale(.88)}.op:active span,.txt:active{transform:scale(.96)}.tarea:active .caja{transform:scale(.8)}
+.recien .caja{position:relative;animation:sello .46s cubic-bezier(.3,1.7,.5,1)}.recien .caja svg{animation:trazo .3s .1s backwards ease-out}
+.recien .caja::before{content:"";position:absolute;inset:-2px;border-radius:50%;border:3px solid var(--sol);animation:onda .55s ease-out both}
+.llega{animation:llega .6s cubic-bezier(.3,1.4,.5,1)}
+dialog[open]{animation:sube .36s cubic-bezier(.25,1.25,.5,1)}dialog[open]::backdrop{animation:fondo .2s ease-out}
+#aviso{transform:translateY(16px) scale(.94);transition:opacity .2s,transform .34s cubic-bezier(.3,1.6,.5,1)}#aviso.ver{transform:none}
+}
+@keyframes sello{0%{transform:scale(.6)}55%{transform:scale(1.22)}100%{transform:none}}
+@keyframes trazo{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes onda{to{transform:scale(1.9);opacity:0}}
+@keyframes llega{0%{transform:translateY(-22px) scale(.94);opacity:0}60%{transform:rotate(-1deg)}80%{transform:rotate(.8deg)}100%{transform:none}}
+@keyframes sube{from{transform:translateY(60px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+@keyframes fondo{from{opacity:0}}
