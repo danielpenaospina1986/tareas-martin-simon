@@ -120,7 +120,10 @@ input:not([type=radio],[type=checkbox]),select{border:1px solid var(--line);bord
 .cara{width:44px;height:44px;flex:none;object-fit:contain}.saldo .cara{width:76px;height:76px}.op .cara{width:34px;height:34px}
 
 /* Tareas vencidas */
-.vencidas{display:grid;gap:14px}.vencidas>h2{color:var(--rojo)}.vencidas .mov button{width:100%;min-height:44px;text-align:start}.vencidas .mov b{font-weight:500}
+.vencidas{display:grid;gap:14px}.vencidas>h2{color:var(--rojo)}.vencidas li{padding:12px 0;border-bottom:1px solid var(--line)}.vencidas li:last-child{border:0}
+.vencidas .ir{width:100%;min-height:44px;text-align:start}.vencidas .ir b{font-weight:600;overflow-wrap:anywhere}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}.par .bot{justify-content:center}.bot.no{background:none;color:var(--rojo);border:1.5px solid currentColor}
+.gran.peligro{background:#b3142b;color:#fff}.anulada .caja{opacity:.4}
 .redonda{border-radius:50%}
 
 /* Pantalla del iPad: dos columnas de altura completa, botones grandes */
@@ -135,3 +138,4 @@ input:not([type=radio],[type=checkbox]),select{border:1px solid var(--line);bord
 .lado form.lista{display:grid;gap:10px}
 .panel .tarea{min-height:88px;gap:18px;font-size:21px}.panel .caja{width:52px;height:52px}.panel .caja svg{width:36px}.panel .vale .reloj{width:38px;height:38px}
 @media(max-width:700px){.lado{padding:10px 12px 16px}.lado .cara{width:52px;height:52px}.lado h1{font-size:24px}.lado .lista{padding:14px}.panel .tarea{gap:10px;font-size:17px}.panel .caja{width:38px;height:38px}.panel .caja svg{width:26px}}
+a.txt{color:inherit;display:inline-flex;align-items:center}.op small{color:inherit;opacity:.85}.op :disabled+span{opacity:.45}.usar .op span{gap:0}
