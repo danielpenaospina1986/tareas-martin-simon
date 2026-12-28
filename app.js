@@ -69,11 +69,18 @@ const enlace = (n, l) => `sms:?&body=${encodeURIComponent(recordatorio(n, l))}`;
 const vVencidas = () => {
   const l = D.ninos.map((n) => [n, vencidas(n)]).filter(([, v]) => v.length);
   return l.length ? `<section class="vencidas"><h2>${L("Tareas vencidas", "Overdue tasks")}</h2>${l.map(([n, v]) => `<div class="c-${n.color}"><div class="fila"><h3 class="con">${cara(n.id)}${esc(n.nombre)}</h3>${v.length > 1 ? `<a class="txt" href="${enlace(n, v)}">${L("Recordarle todas", "Remind about all")}</a>` : ""}</div>
-    <ul>${v.map((t) => `<li><button class="ir" data-a="dia" data-f="${t.dias[0]}"><b>${esc(t.titulo)}</b><small>${esc(cuando(t))}</small></button><div class="par"><a class="bot" href="${enlace(n, [t])}">${L("Recordarle", "Remind")}</a><button class="bot no" data-a="nohizo" data-n="${n.id}" data-id="${t.id}">${L("No la hizo", "Not done")}</button></div></li>`).join("")}</ul></div>`).join("")}</section>` : "";
+    <ul>${v.map((t) => `<li><button class="ir" data-a="dia" data-f="${t.dias[0]}"><b>${esc(t.titulo)}</b><small>${esc(cuando(t))}</small></button><div class="par"><a class="bot claro" href="${enlace(n, [t])}">${L("Recordarle", "Remind")}</a><button class="bot" data-a="sihizo" data-n="${n.id}" data-id="${t.id}">${L("Sí la hizo", "It's done")}</button><button class="bot no" data-a="nohizo" data-n="${n.id}" data-id="${t.id}">${L("No la hizo", "Not done")}</button></div></li>`).join("")}</ul></div>`).join("")}</section>` : "";
 };
+const queDias = (t, pregunta) => t.dias.length > 1 ? `<fieldset><legend>${pregunta}</legend>${t.dias.map((f) => `<label class="op"><input type="checkbox" name="dias" value="${f}" ${f === t.dias[0] ? "checked" : ""}><span>${f === ui.hoy ? L("Hoy", "Today") : fecha(f).toLocaleDateString(LOC(), { weekday: "short", day: "numeric" })}</span></label>`).join("")}</fieldset>` : `<input type="hidden" name="dias" value="${t.dias[0]}">`;
+function hojaSiHizo(n, t) {
+  abrirHoja(`<form data-f="sihizo" data-n="${n.id}" data-id="${t.id}"><h2 class="con">${cara(n.id)}${L("¿Aprobar tarea?", "Approve task?")}</h2>
+    <p>${L(`${esc(n.nombre)} completó`, `${esc(n.nombre)} finished`)}: <b>${esc(t.titulo)}</b>${t.dias.length > 1 ? "" : ` (${esc(cuando(t))})`}</p>${queDias(t, L("¿Qué días la hizo?", "Which days?"))}
+    <p class="sub">${L(`Gana ${cred(t.creditos)}, ${tiempo(t.creditos)}${t.dias.length > 1 ? ", por cada día" : ""}.`, `Earns ${cred(t.creditos)}, ${tiempo(t.creditos)}${t.dias.length > 1 ? ", for each day" : ""}.`)}</p>
+    <div class="fila"><button class="gran sol">${L("Sí, aprobar", "Yes, approve")}</button><button type="button" class="gran claro" data-a="cerrar">${L("No", "No")}</button></div></form>`);
+}
 function hojaNoHizo(n, t) {
   abrirHoja(`<form data-f="nohizo" data-n="${n.id}" data-id="${t.id}"><h2>${L(`${esc(n.nombre)} no la hizo`, `${esc(n.nombre)} didn't do it`)}</h2><p>${esc(t.titulo)}${t.dias.length > 1 ? "" : ", " + esc(cuando(t))}</p>
-    ${t.dias.length > 1 ? `<fieldset><legend>${L("¿Qué días?", "Which days?")}</legend>${t.dias.map((f) => `<label class="op"><input type="checkbox" name="dias" value="${f}" ${f === t.dias[0] ? "checked" : ""}><span>${f === ui.hoy ? L("Hoy", "Today") : fecha(f).toLocaleDateString(LOC(), { weekday: "short", day: "numeric" })}</span></label>`).join("")}</fieldset>` : `<input type="hidden" name="dias" value="${t.dias[0]}">`}
+    ${queDias(t, L("¿Qué días?", "Which days?"))}
     <label for="mu">${t.dias.length > 1 ? L("Créditos que pierde por cada día", "Credits lost for each day") : L("Créditos que pierde", "Credits lost")}</label><select id="mu" name="multa">${[0, 1, 2, 3, 4, 6, 8].map((c) => `<option value="${c}" ${c === t.creditos ? "selected" : ""}>${c ? `${cred(c)}, ${tiempo(c)}` : L("Ninguno, solo quitar la alerta", "None, just clear the alert")}</option>`).join("")}</select>
     <p class="sub">${L(`Ahora tiene ${cred(saldo(n))}.`, `${esc(n.nombre)} has ${cred(saldo(n))} now.`)}</p>
     <button class="gran peligro">${L("No la hizo", "Not done")}</button><button type="button" class="txt" data-a="cerrar">${L("Cancelar", "Cancel")}</button></form>`);
@@ -152,8 +159,8 @@ function vAdulto() {
     <nav>${[["calendario", L("Tareas", "Tasks")], ["creditos", L("Créditos", "Credits")], ["familia", L("Familia", "Family")]].map(([k, v]) => `<button data-a="tab" data-v="${k}" aria-current="${ui.tab === k}">${v}</button>`).join("")}</nav></div>`;
 }
 const vCal = () => `${calendario(D.ninos, !ui.mes)}${vVencidas()}<div class="fila"><h2>${larga(ui.dia)}</h2><button class="bot" data-a="nueva">${L("Poner tarea", "Add task")}</button></div>
-  <div class="dos">${D.ninos.map((n) => `<section class="col c-${n.color}"><h3 class="con">${cara(n.id)}${esc(n.nombre)}</h3><ul class="tareas">${delDia(n, ui.dia).map((t) => `<li><button class="tarea ${t.hecho ? (t.hecho.anulada ? "anulada" : "hecha") : ""}" data-a="editar" data-n="${n.id}" data-id="${t.id}">
-    <span class="caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l5 5L20 7"/></svg></span><span class="que"><b>${esc(t.titulo)}</b><small>${t.hecho ? (t.hecho.anulada ? ("multa" in t.hecho ? L("No la hizo", "Not done") + (t.hecho.multa ? ` −${t.hecho.multa}` : "") : L("Anulada", "Undone")) : L("Hecha", "Done")) : L("Pendiente", "To do")}, ${t.hora ? hora(t.hora) : L("durante el día", "any time")}</small></span><span class="vale"><small>${cred(t.creditos)}</small></span></button></li>`).join("") || `<li class="vacio">${L("Sin tareas este día.", "No tasks this day.")}</li>`}</ul></section>`).join("")}</div>`;
+  <div class="dos">${D.ninos.map((n) => `<section class="col c-${n.color}"><h3 class="con">${cara(n.id)}${esc(n.nombre)}</h3><ul class="tareas">${delDia(n, ui.dia).map((t) => `<li><div class="tarea ${t.hecho ? (t.hecho.anulada ? "anulada" : "hecha") : ""}">
+    <button class="caja" data-a="${t.hecho ? "editar" : "sihizo"}" data-n="${n.id}" data-id="${t.id}" data-f="${ui.dia}" aria-label="${esc(t.titulo)}: ${t.hecho ? L("ver", "open") : L("aprobar como hecha", "approve as done")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5L20 7"/></svg></button><button class="abrir" data-a="editar" data-n="${n.id}" data-id="${t.id}"><span class="que"><b>${esc(t.titulo)}</b><small>${t.hecho ? (t.hecho.anulada ? ("multa" in t.hecho ? L("No la hizo", "Not done") + (t.hecho.multa ? ` −${t.hecho.multa}` : "") : L("Anulada", "Undone")) : L("Hecha", "Done")) : L("Pendiente", "To do")}, ${t.hora ? hora(t.hora) : L("durante el día", "any time")}</small></span><span class="vale"><small>${cred(t.creditos)}</small></span></button></div></li>`).join("") || `<li class="vacio">${L("Sin tareas este día.", "No tasks this day.")}</li>`}</ul></section>`).join("")}</div>`;
 
 const vCreditos = () => D.ninos.map((n) => {
   const s = saldo(n);
@@ -204,7 +211,7 @@ function hojaUsar(n) {
 function hojaTarea(n, t) {
   const h = t?.hecho, rep = t?.dias?.length ? "semana" : "no";
   abrirHoja(`<form data-f="tarea" data-n="${n?.id || ""}" data-id="${t?.id || ""}"><h2>${t ? L("Tarea de ", "Task for ") + esc(n.nombre) : L("Nueva tarea", "New task")}</h2>
-    ${h ? `<p>${h.anulada ? ("multa" in h ? L("No la hizo", "Not done") + (h.multa ? L(` y perdió ${cred(h.multa)}.`, `, lost ${cred(h.multa)}.`) : ".") : L("Anulada: no le da créditos.", "Undone: it earns no credits.")) : L(`La marcó como hecha y ganó ${cred(h.creditos)}.`, `Marked as done and earned ${cred(h.creditos)}.`)}</p><button type="button" class="bot" data-a="anular" data-n="${n.id}" data-id="${h.id}" data-v="${h.anulada ? "" : 1}">${h.anulada ? L("Sí la hizo: devolver créditos", "It was done: give credits back") : L("No la hizo: quitar créditos", "Not done: take credits back")}</button>${"multa" in h && h.anulada ? `<button type="button" class="txt" data-a="borrarMarca" data-n="${n.id}" data-id="${h.id}">${L("Deshacer: dejarla pendiente", "Undo: back to pending")}</button>` : ""}` : ""}
+    ${h ? `<p>${h.anulada ? ("multa" in h ? L("No la hizo", "Not done") + (h.multa ? L(` y perdió ${cred(h.multa)}.`, `, lost ${cred(h.multa)}.`) : ".") : L("Anulada: no le da créditos.", "Undone: it earns no credits.")) : h.por ? L(`La aprobó ${esc(h.por)}: ganó ${cred(h.creditos)}.`, `Approved by ${esc(h.por)}: earned ${cred(h.creditos)}.`) : L(`La marcó como hecha y ganó ${cred(h.creditos)}.`, `Marked as done and earned ${cred(h.creditos)}.`)}</p><button type="button" class="bot" data-a="anular" data-n="${n.id}" data-id="${h.id}" data-v="${h.anulada ? "" : 1}">${h.anulada ? L("Sí la hizo: devolver créditos", "It was done: give credits back") : L("No la hizo: quitar créditos", "Not done: take credits back")}</button>${"multa" in h && h.anulada ? `<button type="button" class="txt" data-a="borrarMarca" data-n="${n.id}" data-id="${h.id}">${L("Deshacer: dejarla pendiente", "Undo: back to pending")}</button>` : ""}` : ""}
     ${t?.vieja ? "" : `${t ? "" : `<fieldset><legend>${L("¿Para quién?", "Who is it for?")}</legend>${D.ninos.map((x) => `<label class="op"><input type="checkbox" name="quien" value="${x.id}" ${D.ninos[0] === x ? "checked" : ""}><span class="con cen">${cara(x.id)}${esc(x.nombre)}</span></label>`).join("")}</fieldset>`}
     <label for="tt1">${L("¿Qué tiene que hacer?", "What needs doing?")}</label><input id="tt1" name="titulo" maxlength="80" value="${esc(t?.titulo)}" placeholder="${L("Tender la cama", "Make your bed")}" required>
     <label for="tc">${L(`Créditos (${MIN} minutos cada uno)`, `Credits (${MIN} minutes each)`)}</label><select id="tc" name="creditos">${[1, 2, 3, 4, 6, 8].map((c) => `<option value="${c}" ${c === (t?.creditos || 1) ? "selected" : ""}>${cred(c)}, ${tiempo(c)}</option>`).join("")}</select>
@@ -304,6 +311,12 @@ const A = {
   cancelar: (d) => store.borrar(`ninos/${yo.quien}/solicitudes/${d.id}`),
   resolver: async (d) => { const n = nino(d.n); aviso(d.v === "aprobada" ? L(`Aprobaste el tiempo de ${n.nombre}.`, `Approved for ${n.nombre}.`) : L(`No lo aprobaste. ${n.nombre} conserva sus créditos.`, `Not approved. ${n.nombre} keeps the credits.`)); await store.poner(`ninos/${d.n}/solicitudes/${d.id}`, { estado: d.v, por: yo.quien, resuelta: Date.now(), fecha: iso() }); },
   nohizo: (d) => { const n = nino(d.n), t = vencidas(n).find((x) => x.id === d.id); if (t) hojaNoHizo(n, t); else pintar(); },
+  sihizo: (d) => {
+    const n = nino(d.n);
+    if (d.f > ui.hoy) return aviso(L("Se puede aprobar cuando llegue el día.", "You can approve it when the day comes."));
+    const t = d.f ? { ...tarea(n.id, d.id), dias: [d.f] } : vencidas(n).find((x) => x.id === d.id);
+    if (t) hojaSiHizo(n, t); else pintar();
+  },
   borrarMarca: async (d) => { hoja.close(); aviso(L("Quedó pendiente otra vez.", "Back to not done yet.")); await store.borrar(`ninos/${d.n}/hechos/${d.id}`); },
   nueva: () => hojaTarea(),
   editar: (d) => { const n = nino(d.n); hojaTarea(n, delDia(n, ui.dia).find((t) => t.id === d.id)); },
@@ -345,6 +358,14 @@ const F = {
     hoja.close(); aviso(id ? L("Cambios guardados.", "Changes saved.") : L("Tarea puesta.", "Task added."));
     if (t) return store.poner(`ninos/${n}/tareas/${id}`, { ...doc, desde: rep ? (t.dias.length ? t.desde : ui.dia) : f.get("desde"), hasta: rep ? t.hasta : "", excepto: rep ? t.excepto || [] : [] });
     for (const q of quien) await store.poner(`ninos/${q}/tareas/${nuevoId()}`, { ...doc, desde: rep ? ui.dia : f.get("desde"), hasta: "", excepto: [], por: yo.quien });
+  },
+  sihizo: async (f, form) => {
+    const n = nino(form.dataset.n), t = tarea(n.id, form.dataset.id), dias = f.getAll("dias");
+    if (!dias.length) return aviso(L("Elige al menos un día.", "Choose at least one day."));
+    hoja.close();
+    const faltan = dias.filter((x) => !n.hechos.some((h) => h.id === `${t.id}_${x}`)), total = t.creditos * faltan.length;
+    aviso(total ? L(`Aprobada. ${n.nombre} ganó ${cred(total)}.`, `Approved. ${n.nombre} earned ${cred(total)}.`) : L("Ya estaba marcada.", "It was already done."));
+    for (const x of faltan) await store.poner(`ninos/${n.id}/hechos/${t.id}_${x}`, { tarea: t.id, fecha: x, titulo: t.titulo, creditos: t.creditos, anulada: false, por: yo.quien, en: Date.now() });
   },
   nohizo: async (f, form) => {
     const n = nino(form.dataset.n), t = tarea(n.id, form.dataset.id), dias = f.getAll("dias"), multa = +f.get("multa");

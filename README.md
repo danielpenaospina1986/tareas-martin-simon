@@ -1,6 +1,6 @@
 # Tareas y créditos
 
-Calendario de tareas para Martín y Simón. Daniel, Natalia y Chad ponen las tareas; los niños las marcan y ganan créditos. Un crédito son 15 minutos y llega apenas marcan la tarea. Los usan en lo que escojan: Xbox, celular o tablet, VR, o jugar en la calle con los amigos. YouTube cuesta el doble: 2 créditos por cada 15 minutos (se cambia en `ACTIVIDADES`, en `app.js`). Si una tarea se vence, un adulto puede recordarla o marcar "No la hizo" y quitar créditos; el saldo puede quedar en deuda. Para usarlos los piden y un adulto aprueba o no.
+Calendario de tareas para Martín y Simón. Daniel, Natalia y Chad ponen las tareas; los niños las marcan y ganan créditos. Un crédito son 15 minutos y llega apenas marcan la tarea. Los usan en lo que escojan: Xbox, celular o tablet, VR, o jugar en la calle con los amigos. YouTube cuesta el doble: 2 créditos por cada 15 minutos (se cambia en `ACTIVIDADES`, en `app.js`). Si un niño hizo la tarea y se le olvidó marcarla, un adulto toca el círculo y la aprueba. Si una tarea se vence, un adulto puede recordarla o marcar "No la hizo" y quitar créditos; el saldo puede quedar en deuda. Para usarlos los piden y un adulto aprueba o no.
 
 Está en inglés y español. Cada persona arranca en su idioma y lo puede cambiar arriba. Los nombres de las tareas salen como los escriba el adulto.
 
