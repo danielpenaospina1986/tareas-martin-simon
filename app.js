@@ -33,7 +33,9 @@ function delDia(n, f) {
   return l.sort((a, b) => (a.hora || "99").localeCompare(b.hora || "99") || a.titulo.localeCompare(b.titulo));
 }
 
-const cara = (id) => (NINOS[id] ? `<img class="cara" src="iconos/cara-${id}.png" alt="" width="256" height="256">` : "");
+const CON_CARA = ["daniel", "natalia", "chad", "esteban"]; // adultos que tienen dibujo
+const cara = (id) => { const k = String(id || "").toLowerCase(); return NINOS[id] ? `<img class="cara" src="iconos/cara-${id}.png" alt="" width="256" height="256">`
+  : CON_CARA.includes(k) ? `<img class="cara redonda" src="iconos/${k}-180.png" alt="" width="180" height="180">` : ""; };
 
 // ---------- Vencidas ----------
 const ATRAS = 7; // días hacia atrás que se avisan y que un niño todavía puede marcar
@@ -96,7 +98,7 @@ function vEntrar() {
   if (modoPrueba) return `<section class="entrar">${relojes(7)}<h1>${L("¿Quién va a entrar?", "Who is this?")}</h1>
     <p>${L("Versión de prueba: los datos son de ejemplo y se quedan en este teléfono.", "Test version: the data is made up and stays on this phone.")}</p>
     ${Object.entries(NINOS).map(([id, n]) => `<button class="gran f-${n.color}" data-a="soy" data-rol="nino" data-v="${id}"><span class="con cen">${cara(id)}${n.nombre}</span></button>`).join("")}
-    ${Object.keys(ADULTOS).map((a) => `<button class="gran claro" data-a="soy" data-rol="adulto" data-v="${a}">${a}</button>`).join("")}${idiomas()}</section>`;
+    ${Object.keys(ADULTOS).map((a) => `<button class="gran claro" data-a="soy" data-rol="adulto" data-v="${a}"><span class="con cen">${cara(a)}${a}</span></button>`).join("")}${idiomas()}</section>`;
   return `<section class="entrar">${relojes(7)}<h1>${L("Tareas y créditos", "Tasks and credits")}</h1>${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
     <form data-f="codigo"><label for="codigo">${L("Tu clave", "Your key")}</label><input id="codigo" name="codigo" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="${L("palabra-palabra-123", "word-word-123")}" required><button class="gran f-simon">${L("Entrar", "Sign in")}</button></form>${idiomas()}</section>`;
 }
@@ -125,7 +127,7 @@ function vAdulto() {
   const pend = D.ninos.flatMap((n) => n.solicitudes.filter((s) => s.estado === "pendiente").map((s) => ({ ...s, n }))).sort((a, b) => a.en - b.en);
   const cuerpo = !D.ninos.length ? `<section class="nota"><h2>${L("Falta crear a la familia", "Set up the family")}</h2><p>${L("Se crean Martín, Simón, Natalia y Chad, cada uno con su clave.", "This adds Martín, Simón and the other adults, each with a key.")}</p><button class="gran f-simon" data-a="crear">${L("Crear a la familia", "Set up the family")}</button></section>`
     : { calendario: vCal, creditos: vCreditos, familia: vFamilia }[ui.tab]();
-  return `<div class="adulto"><header class="fila"><h1>${{ calendario: L("Tareas", "Tasks"), creditos: L("Créditos", "Credits"), familia: L("Familia", "Family") }[ui.tab]}</h1><span class="acc">${idiomas()}<button class="txt" data-a="salir">${L("Salir", "Sign out")} (${esc(yo.quien)})</button></span></header>
+  return `<div class="adulto"><header class="fila"><h1 class="con">${cara(yo.quien)}${{ calendario: L("Tareas", "Tasks"), creditos: L("Créditos", "Credits"), familia: L("Familia", "Family") }[ui.tab]}</h1><span class="acc">${idiomas()}<button class="txt" data-a="salir">${L("Salir", "Sign out")} (${esc(yo.quien)})</button></span></header>
     <div class="cuerpo">${pend.map((s) => `<section class="pide f-${s.n.color}"><div class="con">${cara(s.n.id)}${relojes(s.creditos, 3)}</div><h2>${esc(s.n.nombre)} ${L("quiere", "wants")} ${tiempo(s.creditos)}: ${esc(act(s.para))}</h2><p>${L(`Usa ${cred(s.creditos)}. Le quedarían ${saldo(s.n)}.`, `Uses ${cred(s.creditos)}, leaving ${saldo(s.n)}.`)}</p><div class="fila">
       <button class="gran sol" data-a="resolver" data-n="${s.n.id}" data-id="${s.id}" data-v="aprobada">${L("Aprobar", "Approve")}</button><button class="gran borde" data-a="resolver" data-n="${s.n.id}" data-id="${s.id}" data-v="negada">${L("No aprobar", "Don't approve")}</button></div></section>`).join("")}
     ${cuerpo}</div>

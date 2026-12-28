@@ -20,6 +20,6 @@ Mientras `firebase-config.js` esté vacío, corre en modo prueba, con datos de e
 
 ## En cada teléfono
 
-Martín abre la dirección terminada en `/martin/` y Simón la terminada en `/simon/`, para que el icono sea su carita. Los adultos, la dirección principal.
+Martín abre la dirección terminada en `/martin/` y Simón la terminada en `/simon/`, para que el icono sea su carita. Los adultos también tienen la suya: `/daniel/`, `/natalia/`, `/chad/` y `/esteban/`. Un adulto sin dibujo usa la dirección principal. La dirección solo cambia el icono; quién entra lo decide la clave.
 
 Primero se agrega a la pantalla de inicio (iPhone: Safari, Compartir, Agregar a inicio; Android: Chrome, menú, Agregar a pantalla principal). **Después** se abre desde el icono y se escribe la clave, una sola vez. En iPhone el orden importa: el icono no hereda la entrada hecha en Safari.

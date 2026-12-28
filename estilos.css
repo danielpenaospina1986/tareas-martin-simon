@@ -121,3 +121,4 @@ input:not([type=radio],[type=checkbox]),select{border:1px solid var(--line);bord
 
 /* Tareas vencidas */
 .vencidas{display:grid;gap:14px}.vencidas>h2{color:var(--rojo)}.vencidas .mov button{width:100%;min-height:44px;text-align:start}.vencidas .mov b{font-weight:500}
+.redonda{border-radius:50%}
