@@ -19,6 +19,9 @@ const tiempo = (c) => { const m = Math.abs(c) * MIN, h = Math.floor(m / 60); ret
 const cred = (n) => `${n} ${Math.abs(n) === 1 ? L("crédito", "credit") : L("créditos", "credits")}`;
 
 let store, yo = null, D = armar({}), cerrar = () => {}, hayDatos = false, error = "";
+// Pantalla compartida del iPad (/ipad/): los dos niños a la vez, cada lado con su propia sesión
+const PANEL = document.documentElement.hasAttribute("data-panel");
+const lados = Object.fromEntries((PANEL ? ["simon", "martin"] : []).map((id) => [id, { store: null, yo: null, mapa: {}, estado: "abriendo", error: "" }]));
 const ui = { tab: "calendario", dia: iso(), mes: false, hoy: iso() };
 
 // ---------- Cuentas ----------
@@ -157,12 +160,14 @@ const vFamilia = () => `<p>${L("Cada quien escribe su clave una sola vez en su t
   ${modoPrueba ? `<button class="txt" data-a="reiniciar">${L("Volver a los datos de ejemplo", "Reset the sample data")}</button>` : ""}`;
 
 function pintar() {
-  ui.hoy = iso(); document.documentElement.lang = lang; document.documentElement.dataset.quien = yo?.rol === "nino" ? yo.quien : "casa";
-  const foco = document.activeElement?.id, viejos = foco && $("#app").contains(document.activeElement) ? [...$("#app").querySelectorAll("input")].map((i) => [i.id, i.value]) : [];
+  ui.hoy = iso(); document.documentElement.lang = lang; document.documentElement.dataset.quien = PANEL ? "panel" : yo?.rol === "nino" ? yo.quien : "casa";
+  const foco = document.activeElement?.id, viejos = PANEL || (foco && $("#app").contains(document.activeElement)) ? [...$("#app").querySelectorAll("input")].map((i) => [i.id, i.value]) : [];
+  const altos = [...document.querySelectorAll("[data-lado]")].map((e) => [e.dataset.lado, e.scrollTop]);
   const nino = yo?.rol === "nino" && D.ninos.find((n) => n.id === yo.quien);
-  $("#app").innerHTML = !yo ? vEntrar() : !hayDatos ? `<p class="cargando">${L("Abriendo el calendario…", "Opening the calendar…")}</p>` : yo.rol === "adulto" ? vAdulto()
+  $("#app").innerHTML = PANEL ? vPanel() : !yo ? vEntrar() : !hayDatos ? `<p class="cargando">${L("Abriendo el calendario…", "Opening the calendar…")}</p>` : yo.rol === "adulto" ? vAdulto()
     : nino ? vNino(nino) : `<p class="cargando">${L("Este aparato ya no está conectado.", "This device is no longer connected.")} <button class="txt" data-a="salir">${L("Entrar otra vez", "Sign in again")}</button></p>`;
   viejos.forEach(([id, v]) => { const e = document.getElementById(id); if (e) e.value = v; });
+  altos.forEach(([k, y]) => { const e = $(`[data-lado="${k}"]`); if (e) e.scrollTop = y; });
   if (foco) document.getElementById(foco)?.focus();
   $("meta[name=theme-color]").content = nino ? (nino.color === "martin" ? "#d3000f" : "#1546c8") : "#ffffff";
 }
@@ -198,6 +203,43 @@ function hojaAjuste(n) {
     <label for="ax">${L("Créditos", "Credits")}</label><input id="ax" name="c" type="number" min="1" max="40" value="1" inputmode="numeric" required><label for="ay">${L("Motivo (opcional)", "Reason (optional)")}</label><input id="ay" name="nota" maxlength="60"><button class="gran f-simon">${L("Guardar", "Save")}</button><button type="button" class="txt" data-a="cerrar">${L("Cancelar", "Cancel")}</button></form>`);
 }
 
+// ---------- Pantalla del iPad ----------
+const ahora = () => new Date().toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" });
+function vLado(id) {
+  const l = lados[id], n = l.estado === "listo" && D.ninos.find((x) => x.id === id), nombre = NINOS[id].nombre;
+  let cuerpo;
+  if (n) {
+    const t = delDia(n, ui.hoy).filter((x) => !x.hecho?.anulada), hechas = t.filter((x) => x.hecho).length, s = saldo(n);
+    cuerpo = `<div class="resumen">${relojes(s, 4)}<p><strong>${tiempo(s)}</strong><br>${cred(s)}</p></div>
+      <div class="lista" data-lado="${id}"><h2>${!t.length ? L("Hoy no hay tareas", "No tasks today") : hechas === t.length ? L("¡Todo listo por hoy!", "All done for today!") : L(`${hechas} de ${t.length} hechas`, `${hechas} of ${t.length} done`)}</h2>
+      <ul class="tareas">${t.map((x) => `<li><button class="tarea ${x.hecho ? "hecha" : ""}" data-a="marcar" data-n="${id}" data-id="${x.id}" aria-pressed="${!!x.hecho}" ${x.vieja ? "disabled" : ""}><span class="caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l5 5L20 7"/></svg></span>
+        <span class="que"><b>${esc(x.titulo)}</b><small>${x.hora ? hora(x.hora) : L("Durante el día", "Any time")}</small></span><span class="vale">${relojes(x.creditos, 2)}</span></button></li>`).join("")}</ul></div>`;
+  } else if (l.estado === "clave") cuerpo = `<form class="lista" data-f="lado" data-n="${id}"><h2>${L(`Conectar a ${nombre}`, `Connect ${nombre}`)}</h2>${l.error ? `<p class="error" role="alert">${esc(l.error)}</p>` : ""}
+      <label for="k-${id}">${L(`Clave de ${nombre}`, `${nombre}'s key`)}</label><input id="k-${id}" name="codigo" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="${L("palabra-palabra-123", "word-word-123")}" required><button class="gran sol">${L("Conectar", "Connect")}</button></form>`;
+  else cuerpo = `<div class="lista"><p>${l.estado === "sinred" ? L("No hay conexión.", "No connection.") : L("Abriendo…", "Opening…")}</p>${l.estado === "sinred" ? `<button class="gran sol" data-a="reintentar">${L("Intentar otra vez", "Try again")}</button>` : ""}</div>`;
+  return `<section class="lado l-${id}"><h1 class="con">${cara(id)}${nombre}</h1>${cuerpo}</section>`;
+}
+const vPanel = () => `<div class="panel"><header><p><strong id="reloj">${ahora()}</strong> ${fecha(ui.hoy).toLocaleDateString(LOC(), { weekday: "long", month: "long", day: "numeric" }).replace(/^./, (c) => c.toUpperCase())}</p><span class="acc">${idiomas()}${Object.values(lados).some((l) => l.yo) ? `<button class="txt" data-a="desconectar">${L("Desconectar", "Disconnect")}</button>` : ""}</span></header>
+  <div class="lados">${Object.keys(lados).map(vLado).join("")}</div></div>`;
+function conectar(id, q) {
+  const l = lados[id]; l.yo = q; l.error = "";
+  l.estado = q ? "abriendo" : "clave";
+  if (q) l.store.escuchar((m) => { l.mapa = m; l.estado = "listo"; D = armar(Object.assign({}, ...Object.values(lados).map((x) => x.mapa))); pintar(); }, q,
+    (e) => { console.error(e); if (e.code === "permission-denied") { l.yo = null; l.estado = "clave"; pintar(); } });
+  pintar();
+}
+async function abrirPanel() {
+  lang = elegido() || IDIOMA_NINOS; pintar();
+  const uno = modoPrueba && await abrir();
+  await Promise.all(Object.keys(lados).map(async (id) => {
+    const l = lados[id];
+    try { l.store = uno || await abrir("ipad-" + id); if (!uno) conectar(id, await l.store.sesion()); }
+    catch (e) { console.error(e); l.estado = "sinred"; pintar(); }
+  }));
+  if (uno) uno.escuchar((m) => { D = armar(m); for (const l of Object.values(lados)) l.estado = "listo"; pintar(); });
+  setInterval(() => { if (iso() !== ui.hoy && !hoja.open) return location.reload(); const e = $("#reloj"); if (e) e.textContent = ahora(); }, 15000);
+}
+
 // ---------- Acciones ----------
 const nino = (id) => D.ninos.find((n) => n.id === id);
 const tarea = (n, id) => nino(n).tareas.find((t) => t.id === id);
@@ -210,6 +252,9 @@ function entrar(q) {
 }
 const D0 = () => { let r; store.escuchar((m) => { r = armar(m); }); return r; }; // solo modo prueba
 const A = {
+  reintentar: () => location.reload(),
+  desconectar: () => abrirHoja(`<h2>${L("¿Desconectar esta pantalla?", "Disconnect this screen?")}</h2><p>${L("Habrá que escribir otra vez las claves de los dos.", "Both keys will have to be typed again.")}</p><button class="gran f-simon" data-a="desconectarYa">${L("Desconectar", "Disconnect")}</button><button class="txt" data-a="cerrar">${L("Cancelar", "Cancel")}</button>`),
+  desconectarYa: async () => { for (const l of Object.values(lados)) await l.store?.salir?.(); location.reload(); },
   soy: (d) => { const c = D0().codigos.find((x) => x.quien === d.v); entrar({ rol: d.rol, quien: d.v, idioma: c?.idioma || ADULTOS[d.v] || IDIOMA_NINOS, codigo: c?.id }); },
   idioma: () => { lang = L("en", "es"); try { localStorage.setItem("tareas-idioma", lang); } catch (e) { /* solo por ahora */ } pintar(); },
   salir: async () => { if (!modoPrueba && yo && !hoja.open) return abrirHoja(`<h2>${L("¿Salir?", "Sign out?")}</h2><p>${L("Para volver a entrar vas a necesitar tu clave.", "You will need your key to get back in.")}</p><button class="gran f-simon" data-a="salir">${L("Salir", "Sign out")}</button><button class="txt" data-a="cerrar">${L("Quedarme", "Stay")}</button>`); hoja.close(); entrar(null); await store.salir?.(); },
@@ -223,13 +268,14 @@ const A = {
     pintar();
   },
   marcar: async (d) => {
-    const n = nino(yo.quien), t = tarea(n.id, d.id), id = `${t.id}_${ui.dia}`, r = `ninos/${n.id}/hechos/${id}`;
+    if (PANEL) ui.dia = ui.hoy;
+    const n = nino(d.n || yo.quien), store_ = PANEL ? lados[n.id].store || store : store, t = tarea(n.id, d.id), id = `${t.id}_${ui.dia}`, r = `ninos/${n.id}/hechos/${id}`;
     if (n.hechos.some((h) => h.id === id)) {
       if (saldo(n) < t.creditos) return aviso(L("Ya pediste esos créditos, no se puede desmarcar.", "You already used those credits, so it can't be undone."));
-      return store.borrar(r);
+      return store_.borrar(r);
     }
     aviso(L(`Ganaste ${cred(t.creditos)}: ${tiempo(t.creditos)} más.`, `You earned ${cred(t.creditos)}: ${tiempo(t.creditos)} more.`));
-    await store.poner(r, { tarea: t.id, fecha: ui.dia, titulo: t.titulo, creditos: t.creditos, anulada: false, en: Date.now() });
+    await store_.poner(r, { tarea: t.id, fecha: ui.dia, titulo: t.titulo, creditos: t.creditos, anulada: false, en: Date.now() });
   },
   usar: () => hojaUsar(nino(yo.quien)),
   paso: (d) => { const i = $("#cuantos"), v = Math.max(1, Math.min(+i.max, +i.value + +d.n)); i.value = v; $("#dibujo").innerHTML = relojes(v, 4); $("#tt").textContent = tiempo(v); },
@@ -250,6 +296,16 @@ const A = {
   reiniciar: () => { store.reiniciar(); aviso(L("Volvieron los datos de ejemplo.", "Sample data restored.")); }
 };
 const F = {
+  lado: async (f, form) => {
+    const id = form.dataset.n, l = lados[id];
+    try {
+      const q = await l.store.entrar(idClave(f.get("codigo")));
+      if (q?.rol === "nino" && q.quien === id) return conectar(id, q);
+      if (q) await l.store.salir();
+      l.error = q ? L(`Esa no es la clave de ${NINOS[id].nombre}.`, `That isn't ${NINOS[id].nombre}'s key.`) : L("Esa clave no existe. Revísala con un adulto.", "That key doesn't exist. Check it with a grown-up.");
+    } catch (e) { console.error(e); l.error = L("No se pudo entrar. Revisa la conexión.", "Couldn't sign in. Check your connection."); }
+    pintar();
+  },
   codigo: async (f) => {
     try { const q = await store.entrar(idClave(f.get("codigo"))); if (q) return entrar(q); error = L("Esa clave no existe. Revísala con un adulto.", "That key doesn't exist. Check it with a grown-up."); }
     catch (e) { console.error(e); error = L("No se pudo entrar. Revisa la conexión.", "Couldn't sign in. Check your connection."); }
@@ -275,9 +331,10 @@ document.addEventListener("submit", (e) => { e.preventDefault(); Promise.resolve
 // Una tarea con hora se vence mientras la pantalla está abierta
 setInterval(() => { if (!document.hidden && !hoja.open && yo?.rol === "adulto" && hayDatos && ui.tab === "calendario") pintar(); }, 60000);
 // Al volver a la app otro día, que "hoy" sea hoy
-document.addEventListener("visibilitychange", () => { if (!document.hidden && ui.hoy !== iso()) { ui.dia = iso(); pintar(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ui.hoy !== iso()) { if (PANEL) return location.reload(); ui.dia = iso(); pintar(); } });
 
 (async () => {
+  if (PANEL) { if (!modoPrueba) navigator.serviceWorker?.register("sw.js").catch(() => {}); return abrirPanel(); }
   lang = elegido() || (/^es/i.test(navigator.language) ? "es" : "en");
   try { store = await abrir(); entrar(modoPrueba ? null : await store.sesion()); }
   catch (e) {

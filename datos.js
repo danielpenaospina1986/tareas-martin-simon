@@ -84,10 +84,11 @@ function local() {
 }
 
 // ---------- Firebase ----------
-async function nube() {
+// "nombre" separa sesiones: la pantalla del iPad abre una por cada niño, con la clave de cada uno
+async function nube(nombre) {
   const [{ initializeApp }, A, F] = await Promise.all(
     ["app", "auth", "firestore"].map((x) => import(`${FB}firebase-${x}.js`)));
-  const app = initializeApp(firebaseConfig);
+  const app = nombre ? initializeApp(firebaseConfig, nombre) : initializeApp(firebaseConfig);
   const auth = A.getAuth(app);
   const db = F.initializeFirestore(app, { localCache: F.persistentLocalCache() });
   const doc = (ruta) => F.doc(db, ruta);
@@ -142,4 +143,4 @@ async function nube() {
   };
 }
 
-export const abrir = () => (modoPrueba ? local() : nube());
+export const abrir = (nombre) => (modoPrueba ? local() : nube(nombre));
