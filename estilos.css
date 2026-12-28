@@ -118,3 +118,6 @@ input:not([type=radio],[type=checkbox]),select{border:1px solid var(--line);bord
 /* Caritas de los niños */
 .con{display:flex;align-items:center;gap:10px}.op .con.cen,.con.cen{display:flex;justify-content:center}
 .cara{width:44px;height:44px;flex:none;object-fit:contain}.saldo .cara{width:76px;height:76px}.op .cara{width:34px;height:34px}
+
+/* Tareas vencidas */
+.vencidas{display:grid;gap:14px}.vencidas>h2{color:var(--rojo)}.vencidas .mov button{width:100%;min-height:44px;text-align:start}.vencidas .mov b{font-weight:500}

@@ -35,6 +35,31 @@ function delDia(n, f) {
 
 const cara = (id) => (NINOS[id] ? `<img class="cara" src="iconos/cara-${id}.png" alt="" width="256" height="256">` : "");
 
+// ---------- Vencidas ----------
+const ATRAS = 7; // días hacia atrás que se avisan y que un niño todavía puede marcar
+// Tareas sin hacer de días pasados, o de hoy si ya pasó su hora. Una por tarea, con sus días.
+function vencidas(n) {
+  const ahora = new Date(), hm = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`, r = new Map();
+  for (let i = 0; i <= ATRAS; i++) {
+    const f = sumarDias(ui.hoy, -i);
+    for (const t of delDia(n, f)) if (!t.hecho && (i || (t.hora && t.hora < hm))) r.has(t.id) ? r.get(t.id).dias.push(f) : r.set(t.id, { ...t, dias: [f] });
+  }
+  return [...r.values()];
+}
+const cuando = (v) => v.dias.length > 1 ? `${v.dias.length} ${L("días", "days")}: ${v.dias.map((f) => f === ui.hoy ? L("hoy", "today") : fecha(f).toLocaleDateString(LOC(), { weekday: "short", day: "numeric" })).join(", ")}`
+  : larga(v.dias[0]) + (v.hora ? ", " + hora(v.hora) : "");
+// El recordatorio va en el idioma del niño, no en el del adulto
+function recordatorio(n, l) {
+  const mio = lang; lang = D.codigos.find((c) => c.quien === n.id)?.idioma || mio;
+  const t = `${L("Hola", "Hi")} ${n.nombre}! ${L("Te falta hacer", "You still need to do")}:\n${l.map((v) => `- ${v.titulo} (${cuando(v)})`).join("\n")}`;
+  lang = mio; return t;
+}
+const vVencidas = () => {
+  const l = D.ninos.map((n) => [n, vencidas(n)]).filter(([, v]) => v.length);
+  return l.length ? `<section class="vencidas"><h2>${L("Tareas vencidas", "Overdue tasks")}</h2>${l.map(([n, v]) => `<div class="c-${n.color}"><div class="fila"><h3 class="con">${cara(n.id)}${esc(n.nombre)}</h3><a class="bot" href="sms:?&body=${encodeURIComponent(recordatorio(n, v))}">${L("Recordarle", "Remind")}</a></div>
+    <ul class="mov">${v.map((t) => `<li><button data-a="dia" data-f="${t.dias[0]}"><b>${esc(t.titulo)}</b><small>${esc(cuando(t))}</small></button></li>`).join("")}</ul></div>`).join("")}</section>` : "";
+};
+
 // ---------- Relojes: cada cuarto es un crédito ----------
 const CUARTOS = ["M20 20V3A17 17 0 0 1 37 20Z", "M20 20H37A17 17 0 0 1 20 37Z", "M20 20V37A17 17 0 0 1 3 20Z", "M20 20H3A17 17 0 0 1 20 3Z"];
 const reloj = (n) => `<svg class="reloj" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/>${CUARTOS.map((d, i) => `<path d="${d}" class="${i < n ? "si" : ""}"/>`).join("")}</svg>`;
@@ -79,7 +104,7 @@ function vEntrar() {
 function vNino(n) {
   const s = saldo(n), l = delDia(n, ui.dia), pend = n.solicitudes.filter((x) => x.estado === "pendiente").sort((a, b) => a.en - b.en);
   const resp = n.solicitudes.filter((x) => x.estado !== "pendiente" && x.fecha === ui.hoy).sort((a, b) => b.resuelta - a.resuelta)[0];
-  const marcable = ui.dia === ui.hoy || ui.dia === sumarDias(ui.hoy, -1);
+  const marcable = ui.dia <= ui.hoy && ui.dia >= sumarDias(ui.hoy, -ATRAS);
   const falta = l.filter((t) => !t.hecho).length;
   return `<div class="nino f-${n.color}"><header class="saldo"><div class="fila"><h1 class="con">${cara(n.id)}${L("Hola", "Hi")}, ${esc(n.nombre)}</h1><span class="acc">${idiomas()}<button class="txt" data-a="salir">${L("Salir", "Sign out")}</button></span></div>
     ${relojes(s)}<p class="cuanto"><strong>${tiempo(s)}</strong> ${L("para usar", "to spend")}<br>${s > 0 ? L(`Tienes ${cred(s)}. Cada uno vale ${MIN} minutos.`, `You have ${cred(s)}. Each one is worth ${MIN} minutes.`) : L(`Completa una tarea y ganas créditos de ${MIN} minutos.`, `Finish a task to earn ${MIN}-minute credits.`)}</p>
@@ -106,7 +131,7 @@ function vAdulto() {
     ${cuerpo}</div>
     <nav>${[["calendario", L("Tareas", "Tasks")], ["creditos", L("Créditos", "Credits")], ["familia", L("Familia", "Family")]].map(([k, v]) => `<button data-a="tab" data-v="${k}" aria-current="${ui.tab === k}">${v}</button>`).join("")}</nav></div>`;
 }
-const vCal = () => `${calendario(D.ninos, !ui.mes)}<div class="fila"><h2>${larga(ui.dia)}</h2><button class="bot" data-a="nueva">${L("Poner tarea", "Add task")}</button></div>
+const vCal = () => `${calendario(D.ninos, !ui.mes)}${vVencidas()}<div class="fila"><h2>${larga(ui.dia)}</h2><button class="bot" data-a="nueva">${L("Poner tarea", "Add task")}</button></div>
   <div class="dos">${D.ninos.map((n) => `<section class="col c-${n.color}"><h3 class="con">${cara(n.id)}${esc(n.nombre)}</h3><ul class="tareas">${delDia(n, ui.dia).map((t) => `<li><button class="tarea ${t.hecho ? (t.hecho.anulada ? "anulada" : "hecha") : ""}" data-a="editar" data-n="${n.id}" data-id="${t.id}">
     <span class="caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l5 5L20 7"/></svg></span><span class="que"><b>${esc(t.titulo)}</b><small>${t.hecho ? (t.hecho.anulada ? L("Anulada", "Undone") : L("Hecha", "Done")) : L("Pendiente", "To do")}, ${t.hora ? hora(t.hora) : L("durante el día", "any time")}</small></span><span class="vale"><small>${cred(t.creditos)}</small></span></button></li>`).join("") || `<li class="vacio">${L("Sin tareas este día.", "No tasks this day.")}</li>`}</ul></section>`).join("")}</div>`;
 
@@ -245,6 +270,8 @@ const F = {
 const fallo = (e) => { console.error(e); aviso(L("No se guardó. Revisa la conexión e intenta otra vez.", "Not saved. Check your connection and try again.")); };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b && !b.disabled) Promise.resolve(A[b.dataset.a](b.dataset)).catch(fallo); else if (e.target === hoja) hoja.close(); });
 document.addEventListener("submit", (e) => { e.preventDefault(); Promise.resolve(F[e.target.dataset.f](new FormData(e.target), e.target)).catch(fallo); });
+// Una tarea con hora se vence mientras la pantalla está abierta
+setInterval(() => { if (!document.hidden && !hoja.open && yo?.rol === "adulto" && hayDatos && ui.tab === "calendario") pintar(); }, 60000);
 // Al volver a la app otro día, que "hoy" sea hoy
 document.addEventListener("visibilitychange", () => { if (!document.hidden && ui.hoy !== iso()) { ui.dia = iso(); pintar(); } });
 
