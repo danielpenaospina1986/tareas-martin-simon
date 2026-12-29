@@ -72,7 +72,8 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{
 .op :checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}.op :focus-visible+span{outline:3px solid var(--sol);outline-offset:2px}
 .usar .op :checked+span{background:#fff;color:#161b2b;border-color:#fff}
 .semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;width:100%}.semana span{padding:0}
-form:has([value=semana]:checked) .si-no,form:has([value=no]:checked) .si-semana{display:none}
+form:not(:has([value=no]:checked)) .si-no,form:has([value=no]:checked) .si-semana,form:not(:has([value=rango]:checked)) .si-rango{display:none}
+.si-rango{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .usar .relojes{justify-content:center}.usar .reloj{width:62px;height:62px}.usar{text-align:center}
 .paso{display:flex;gap:10px;justify-content:center}.paso button{width:60px;height:54px;border-radius:14px;border:2px solid #fff;font-size:28px;line-height:1}.paso input{width:84px!important;text-align:center;font-weight:600;font-size:22px;appearance:textfield}
 #aviso{position:fixed;inset:auto 16px calc(76px + env(safe-area-inset-bottom));margin:auto;width:fit-content;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;opacity:0;pointer-events:none}#aviso.ver{opacity:1}

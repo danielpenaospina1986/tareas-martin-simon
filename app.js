@@ -30,6 +30,7 @@ const lados = Object.fromEntries((PANEL ? ["simon", "martin"] : []).map((id) => 
 const ui = { tab: "calendario", dia: iso(), mes: false, hoy: iso() };
 
 // ---------- Cuentas ----------
+const corta = (f) => fecha(f).toLocaleDateString(LOC(), { day: "numeric", month: "short" });
 const toca = (t, f) => f >= t.desde && (!t.hasta || f <= t.hasta) && !(t.excepto || []).includes(f)
   && (t.dias.length ? t.dias.includes(fecha(f).getDay()) : f === t.desde);
 const suma = (l) => l.reduce((a, x) => a + x.creditos, 0);
@@ -282,15 +283,17 @@ function hojaUsar(n) {
   A.paso({ n: 0 });
 }
 function hojaTarea(n, t) {
-  const h = t?.hecho, rep = t?.dias?.length ? "semana" : "no";
+  const h = t?.hecho, rep = t?.dias?.length ? (t.hasta ? "rango" : "semana") : "no";
+  const ini = t?.desde || ui.dia, fin = t?.hasta || sumarDias(ini > ui.dia ? ini : ui.dia, 6);
   abrirHoja(`<form data-f="tarea" data-n="${n?.id || ""}" data-id="${t?.id || ""}"><h2>${t ? L("Tarea de ", "Task for ") + esc(n.nombre) : L("Nueva tarea", "New task")}</h2>
     ${h ? `<p>${h.anulada ? ("multa" in h ? L("No la hizo", "Not done") + (h.multa ? L(` y perdió ${cred(h.multa)}.`, `, lost ${cred(h.multa)}.`) : ".") : L("Anulada: no le da créditos.", "Undone: it earns no credits.")) : h.por ? L(`La aprobó ${esc(h.por)}: ganó ${cred(h.creditos)}.`, `Approved by ${esc(h.por)}: earned ${cred(h.creditos)}.`) : L(`La marcó como hecha y ganó ${cred(h.creditos)}.`, `Marked as done and earned ${cred(h.creditos)}.`)}</p><button type="button" class="bot" data-a="anular" data-n="${n.id}" data-id="${h.id}" data-v="${h.anulada ? "" : 1}">${h.anulada ? L("Sí la hizo: devolver créditos", "It was done: give credits back") : L("No la hizo: quitar créditos", "Not done: take credits back")}</button>${"multa" in h && h.anulada ? `<button type="button" class="txt" data-a="borrarMarca" data-n="${n.id}" data-id="${h.id}">${L("Deshacer: dejarla pendiente", "Undo: back to pending")}</button>` : ""}` : ""}
     ${t?.vieja ? "" : `${t ? "" : `<fieldset><legend>${L("¿Para quién?", "Who is it for?")}</legend>${D.ninos.map((x) => `<label class="op"><input type="checkbox" name="quien" value="${x.id}" ${D.ninos[0] === x ? "checked" : ""}><span class="con cen">${cara(x.id)}${esc(x.nombre)}</span></label>`).join("")}</fieldset>`}
     <label for="tt1">${L("¿Qué tiene que hacer?", "What needs doing?")}</label><input id="tt1" name="titulo" maxlength="80" value="${esc(t?.titulo)}" placeholder="${L("Tender la cama", "Make your bed")}" required>
     <label for="tc">${L(`Créditos (${MIN} minutos cada uno)`, `Credits (${MIN} minutes each)`)}</label><select id="tc" name="creditos">${[1, 2, 3, 4, 6, 8].map((c) => `<option value="${c}" ${c === (t?.creditos || 1) ? "selected" : ""}>${cred(c)}, ${tiempo(c)}</option>`).join("")}</select>
     <label for="th">${L("Hora (opcional)", "Time (optional)")}</label><input id="th" name="hora" type="time" value="${esc(t?.hora)}">
-    <fieldset><legend>${L("¿Cuándo?", "When?")}</legend><label class="op"><input type="radio" name="rep" value="no" ${rep === "no" ? "checked" : ""}><span>${L("Solo un día", "One day")}</span></label><label class="op"><input type="radio" name="rep" value="semana" ${rep === "semana" ? "checked" : ""}><span>${L("Se repite", "Repeats")}</span></label></fieldset>
+    <fieldset><legend>${L("¿Cuándo?", "When?")}</legend><label class="op"><input type="radio" name="rep" value="no" ${rep === "no" ? "checked" : ""}><span>${L("Solo un día", "One day")}</span></label><label class="op"><input type="radio" name="rep" value="semana" ${rep === "semana" ? "checked" : ""}><span>${L("Se repite", "Repeats")}</span></label><label class="op"><input type="radio" name="rep" value="rango" ${rep === "rango" ? "checked" : ""}><span>${L("Entre fechas", "Date range")}</span></label></fieldset>
     <div class="si-no"><label for="tf">${L("Día", "Day")}</label><input id="tf" name="desde" type="date" value="${t?.dias?.length ? ui.dia : t?.desde || ui.dia}" required></div>
+    <div class="si-rango"><div><label for="ti">${L("Empieza", "Starts")}</label><input id="ti" name="ini" type="date" value="${ini}" required></div><div><label for="tz">${L("Termina", "Ends")}</label><input id="tz" name="fin" type="date" value="${fin}" required></div></div>
     <fieldset class="si-semana"><legend>${L("Días de la semana", "Days of the week")}</legend><div class="semana">${ORDEN.map((i) => `<label class="op"><input type="checkbox" name="dias" value="${i}" aria-label="${nombreDia(i)}" ${!t?.dias?.length || t.dias.includes(i) ? "checked" : ""}><span>${DIAS()[i]}</span></label>`).join("")}</div></fieldset>
     <button class="gran f-simon">${t ? L("Guardar cambios", "Save changes") : L("Poner tarea", "Add task")}</button>
     ${t ? `<div class="fila">${t.dias.length ? `<button type="button" class="txt rojo" data-a="qdia" data-n="${n.id}" data-id="${t.id}">${L("Quitar solo este día", "Remove this day only")}</button><button type="button" class="txt rojo" data-a="qtodo" data-n="${n.id}" data-id="${t.id}">${L("Quitar de aquí en adelante", "Remove from here on")}</button>` : `<button type="button" class="txt rojo" data-a="qtodo" data-n="${n.id}" data-id="${t.id}">${L("Quitar tarea", "Remove task")}</button>`}</div>` : ""}`}
@@ -428,14 +431,16 @@ const F = {
   },
   usar: async (f) => { const para = f.get("para"), creditos = +$("#cuantos").value * precio(para); hoja.close(); aviso(L("Pedido enviado. Avísale a un adulto.", "Request sent. Let a grown-up know.")); await store.poner(`ninos/${yo.quien}/solicitudes/${nuevoId()}`, { creditos, para, estado: "pendiente", en: Date.now(), fecha: iso() }); },
   tarea: async (f, form) => {
-    const n = form.dataset.n, id = form.dataset.id, quien = id ? [n] : f.getAll("quien"), rep = f.get("rep") === "semana", dias = rep ? f.getAll("dias").map(Number) : [];
+    const n = form.dataset.n, id = form.dataset.id, quien = id ? [n] : f.getAll("quien"), rango = f.get("rep") === "rango", rep = rango || f.get("rep") === "semana", ini = f.get("ini"), fin = f.get("fin"), dias = rep ? f.getAll("dias").map(Number) : [];
     if (!quien.length) return aviso(L("Elige para quién es la tarea.", "Choose who the task is for."));
     if (rep && !dias.length) return aviso(L("Elige al menos un día de la semana.", "Choose at least one day."));
+    if (rango && fin < ini) return aviso(L("La fecha final va después de la inicial.", "The end date must be after the start date."));
+    if (rango) { let hay = false; for (let x = ini, k = 0; x <= fin && k < 7; x = sumarDias(x, 1), k++) hay ||= dias.includes(fecha(x).getDay()); if (!hay) return aviso(L("Ninguno de esos días de la semana cae entre las fechas.", "None of those weekdays fall between the dates.")); }
     const t = id && tarea(n, id), doc = { titulo: f.get("titulo").trim(), creditos: +f.get("creditos"), hora: f.get("hora"), dias };
     if (!doc.titulo) return aviso(L("Escribe qué tiene que hacer.", "Write what needs doing."));
-    hoja.close(); aviso(id ? L("Cambios guardados.", "Changes saved.") : L("Tarea puesta.", "Task added."));
-    if (t) return store.poner(`ninos/${n}/tareas/${id}`, { ...doc, desde: rep ? (t.dias.length ? t.desde : ui.dia) : f.get("desde"), hasta: rep ? t.hasta : "", excepto: rep ? t.excepto || [] : [] });
-    for (const q of quien) await store.poner(`ninos/${q}/tareas/${nuevoId()}`, { ...doc, desde: rep ? ui.dia : f.get("desde"), hasta: "", excepto: [], por: yo.quien });
+    hoja.close(); aviso((id ? L("Cambios guardados", "Changes saved") : L("Tarea puesta", "Task added")) + (rango ? `: ${corta(ini)} ${L("al", "to")} ${corta(fin)}.` : "."));
+    if (t) return store.poner(`ninos/${n}/tareas/${id}`, { ...doc, desde: rango ? ini : rep ? (t.dias.length ? t.desde : ui.dia) : f.get("desde"), hasta: rango ? fin : "", excepto: rep ? t.excepto || [] : [] });
+    for (const q of quien) await store.poner(`ninos/${q}/tareas/${nuevoId()}`, { ...doc, desde: rango ? ini : rep ? ui.dia : f.get("desde"), hasta: rango ? fin : "", excepto: [], por: yo.quien });
   },
   sihizo: async (f, form) => {
     const n = nino(form.dataset.n), t = tarea(n.id, form.dataset.id), dias = f.getAll("dias");
@@ -461,7 +466,9 @@ const F = {
 };
 const fallo = (e) => { console.error(e); aviso(L("No se guardó. Revisa la conexión e intenta otra vez.", "Not saved. Check your connection and try again.")); };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b && !b.disabled) Promise.resolve(A[b.dataset.a](b.dataset, b)).catch(fallo); else if (e.target === hoja) hoja.close(); });
-document.addEventListener("change", (e) => { if (e.target.name === "para") A.paso({ n: 0 }); });
+document.addEventListener("change", (e) => {
+  if (e.target.id === "ti" && e.target.value > $("#tz").value) $("#tz").value = e.target.value; // el final nunca queda antes del inicio
+  if (e.target.name === "para") A.paso({ n: 0 }); });
 document.addEventListener("submit", (e) => { e.preventDefault(); Promise.resolve(F[e.target.dataset.f](new FormData(e.target), e.target)).catch(fallo); });
 // Safari solo muestra el botón hundido si la página escucha los toques
 document.addEventListener("touchstart", () => {}, { passive: true });
