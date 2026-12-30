@@ -39,6 +39,9 @@ export function armar(mapa) {
     const p = ruta.split("/");
     if (p.length === 4) r.ninos.find((n) => n.id === p[1])?.[p[2]]?.push({ ...doc, id: p[3] });
   }
+  // La conexión con Alexa se guarda junto a las claves, que solo los adultos pueden listar
+  r.alexa = r.codigos.find((c) => c.rol === "alexa") || null;
+  r.codigos = r.codigos.filter((c) => c.rol !== "alexa");
   r.ninos.sort((a, b) => a.orden - b.orden);
   return r;
 }
@@ -99,7 +102,7 @@ async function nube(nombre) {
     if (!u) return null;
     const d = await leer("dispositivos/" + u.uid);
     const c = d && await leer("codigos/" + d.codigo);
-    return c ? { rol: c.rol, quien: c.quien, idioma: c.idioma, codigo: d.codigo } : null;
+    return c && c.rol !== "alexa" ? { rol: c.rol, quien: c.quien, idioma: c.idioma, codigo: d.codigo } : null;
   }
 
   return {

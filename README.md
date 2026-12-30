@@ -27,3 +27,7 @@ Primero se agrega a la pantalla de inicio (iPhone: Safari, Compartir, Agregar a 
 ## La pantalla del iPad
 
 `/ipad/` muestra las tareas de hoy de Simón y Martín en dos columnas, para dejarla en el corredor. La primera vez pide las claves de los dos niños, una en cada lado. Tiene los mismos permisos que ellos: marcar tareas, nada de administrar. Cada medianoche se actualiza sola.
+
+## Alexa
+
+Los adultos pueden hacer que el Echo de cada cuarto diga un recordatorio. Usa Voice Monkey, con la cuenta de Amazon donde están los Echo: un parlante por niño (`Martin Room`, `Simon Room`) y una rutina de Alexa para cada uno. La clave (token) se pega en Familia, se guarda en Firestore donde solo la leen los adultos y nunca va en este repositorio. El botón solo aparece para el niño cuyo parlante ya se probó.

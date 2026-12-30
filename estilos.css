@@ -143,7 +143,7 @@ a.txt{color:inherit;display:inline-flex;align-items:center}.op small{color:inher
 
 /* Lista del adulto: el círculo aprueba, el resto abre la tarea */
 .abrir{flex:1;display:flex;align-items:center;gap:14px;text-align:start;min-height:48px}button.caja{position:relative;padding:0}button.caja::after{content:"";position:absolute;inset:-8px}
-.par .bot.claro{grid-column:1/-1;background:var(--suave);color:var(--ink)}
+.par .bot.solo{grid-column:1/-1}.par .bot.claro{background:var(--suave);color:var(--ink)}
 
 /* ---------- Carácter de juego ---------- */
 /* Los botones son teclas: tienen canto y se hunden al tocarlos */
@@ -175,3 +175,4 @@ dialog[open]{animation:sube .36s cubic-bezier(.25,1.25,.5,1)}dialog[open]::backd
 @keyframes sube{from{transform:translateY(60px) scale(.96);opacity:0}to{transform:none;opacity:1}}
 @keyframes fondo{from{opacity:0}}
 .perdidas{display:grid;gap:14px}.perdidas .mov b{color:var(--rojo);font-size:20px}
+.vencidas .fila .acc{flex-wrap:wrap}.par .bot{padding-inline:8px;text-align:center}

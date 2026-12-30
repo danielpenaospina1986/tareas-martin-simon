@@ -1,6 +1,7 @@
 import { abrir, armar, iso, sumarDias, nuevoId, nuevaClave, idClave, modoPrueba, NINOS, ADULTOS, IDIOMA_NINOS } from "./datos.js";
 import * as juego from "./juego.js";
 import * as sonido from "./sonido.js";
+import * as alexa from "./alexa.js";
 
 const MIN = 15; // un crédito = 15 minutos
 let lang = "es";
@@ -69,10 +70,25 @@ function recordatorio(n, l) {
   lang = mio; return t;
 }
 const enlace = (n, l) => `sms:?&body=${encodeURIComponent(recordatorio(n, l))}`;
+const conAlexa = (n) => D.alexa?.token && D.alexa.parlantes?.[n.id];
+// Lo que dice el Echo, en el idioma del niño y sin fechas, que en voz alta estorban
+function dicho(n, l) {
+  const en = (D.codigos.find((c) => c.quien === n.id)?.idioma || lang) === "en", t = l.map((v) => v.titulo.trim().replace(/[.]+$/, ""));
+  return en ? `${n.nombre}, a reminder. You still need to do ${t.length > 1 ? `${t.length} things` : "this"}: ${t.join(". ")}.` : `${n.nombre}, un recordatorio. Te falta hacer ${t.length > 1 ? `${t.length} cosas` : "esto"}: ${t.join(". ")}.`;
+}
+const falloAlexa = (e) => ({
+  SIN_RED: L("No hubo conexión con Alexa. Intenta otra vez.", "Couldn't reach Alexa. Try again."),
+  CLAVE: L("La clave de Voice Monkey ya no sirve. Conéctala otra vez en Familia.", "The Voice Monkey token no longer works. Connect it again in Family."),
+  CUPO: L("Se acabaron los avisos gratis de este mes en Voice Monkey.", "This month's free Voice Monkey announcements are used up."),
+  ESPERA: L("Demasiados avisos seguidos. Espera un momento.", "Too many announcements in a row. Wait a moment.")
+})[e.message] || L("Alexa no pudo decirlo. Intenta otra vez.", "Alexa couldn't say it. Try again.");
+const vAlexa = () => `<section><h2>Alexa</h2>${!D.alexa?.token ? `<p>${L("Para que el Echo de cada cuarto diga los recordatorios en voz alta. La clave se crea en app.voicemonkey.io/tokens con la cuenta de Natalia.", "Lets the Echo in each room say reminders out loud. Create the token at app.voicemonkey.io/tokens with Natalia's account.")}</p>
+    <form data-f="alexa"><label for="al">${L("Clave de Voice Monkey (token)", "Voice Monkey token")}</label><input id="al" name="token" type="password" autocomplete="off" maxlength="300" required><button class="bot">${L("Conectar", "Connect")}</button></form>`
+  : `<ul class="mov">${D.ninos.map((n) => `<li><span>${esc(n.nombre)}<small>${conAlexa(n) ? L("Listo", "Ready") + ": " + esc(conAlexa(n).nombre) : L("Falta probarlo", "Not tested yet")}</small></span><button class="bot" data-a="probarAlexa" data-n="${n.id}">${L("Probar", "Test")}</button></li>`).join("")}</ul><button class="txt" data-a="soltarAlexa">${L("Desconectar Alexa", "Disconnect Alexa")}</button>`}</section>`;
 const vVencidas = () => {
   const l = D.ninos.map((n) => [n, vencidas(n)]).filter(([, v]) => v.length);
-  return l.length ? `<section class="vencidas"><h2>${L("Tareas vencidas", "Overdue tasks")}</h2>${l.map(([n, v]) => `<div class="c-${n.color}"><div class="fila"><h3 class="con">${cara(n.id)}${esc(n.nombre)}</h3>${v.length > 1 ? `<a class="txt" href="${enlace(n, v)}">${L("Recordarle todas", "Remind about all")}</a>` : ""}</div>
-    <ul>${v.map((t) => `<li><button class="ir" data-a="dia" data-f="${t.dias[0]}"><b>${esc(t.titulo)}</b><small>${esc(cuando(t))}</small></button><div class="par"><a class="bot claro" href="${enlace(n, [t])}">${L("Recordarle", "Remind")}</a><button class="bot" data-a="sihizo" data-n="${n.id}" data-id="${t.id}">${L("Sí la hizo", "It's done")}</button><button class="bot no" data-a="nohizo" data-n="${n.id}" data-id="${t.id}">${L("No la hizo", "Not done")}</button></div></li>`).join("")}</ul></div>`).join("")}</section>` : "";
+  return l.length ? `<section class="vencidas"><h2>${L("Tareas vencidas", "Overdue tasks")}</h2>${l.map(([n, v]) => `<div class="c-${n.color}"><div class="fila"><h3 class="con">${cara(n.id)}${esc(n.nombre)}</h3>${v.length > 1 ? `<span class="acc"><a class="txt" href="${enlace(n, v)}">${L("Recordarle todas", "Remind about all")}</a>${conAlexa(n) ? `<button class="txt" data-a="alexa" data-n="${n.id}">${L("Todas en Alexa", "All on Alexa")}</button>` : ""}</span>` : ""}</div>
+    <ul>${v.map((t) => `<li><button class="ir" data-a="dia" data-f="${t.dias[0]}"><b>${esc(t.titulo)}</b><small>${esc(cuando(t))}</small></button><div class="par"><a class="bot claro ${conAlexa(n) ? "" : "solo"}" href="${enlace(n, [t])}">${L("Recordarle", "Remind")}</a>${conAlexa(n) ? `<button class="bot claro" data-a="alexa" data-n="${n.id}" data-id="${t.id}">${L("Decir en Alexa", "Say on Alexa")}</button>` : ""}<button class="bot" data-a="sihizo" data-n="${n.id}" data-id="${t.id}">${L("Sí la hizo", "It's done")}</button><button class="bot no" data-a="nohizo" data-n="${n.id}" data-id="${t.id}">${L("No la hizo", "Not done")}</button></div></li>`).join("")}</ul></div>`).join("")}</section>` : "";
 };
 const queDias = (t, pregunta) => t.dias.length > 1 ? `<fieldset><legend>${pregunta}</legend>${t.dias.map((f) => `<label class="op"><input type="checkbox" name="dias" value="${f}" ${f === t.dias[0] ? "checked" : ""}><span>${f === ui.hoy ? L("Hoy", "Today") : fecha(f).toLocaleDateString(LOC(), { weekday: "short", day: "numeric" })}</span></label>`).join("")}</fieldset>` : `<input type="hidden" name="dias" value="${t.dias[0]}">`;
 function hojaSiHizo(n, t) {
@@ -183,6 +199,7 @@ const vFamilia = () => `<p>${L("Cada quien escribe su clave una sola vez en su t
     ${mia ? "" : `<div class="acc"><button class="txt" data-a="cambiar" data-id="${c.id}">${L("Cambiar clave", "Change key")}</button>${c.rol === "adulto" ? `<button class="txt rojo" data-a="quitar" data-id="${c.id}">${L("Quitar", "Remove")}</button>` : ""}</div>`}</section>`;
   }).join("")}
   <section><h2>${L("Agregar otro adulto", "Add another adult")}</h2><form data-f="adulto"><label for="an">${L("Nombre", "Name")}</label><input id="an" name="nombre" maxlength="30" required><button class="bot">${L("Crear clave", "Create key")}</button></form></section>
+  ${vAlexa()}
   ${modoPrueba ? `<button class="txt" data-a="reiniciar">${L("Volver a los datos de ejemplo", "Reset the sample data")}</button>` : ""}`;
 
 // Compara lo que había en pantalla con lo nuevo y anima solo lo que cambió, venga de este
@@ -347,6 +364,7 @@ hoja.addEventListener("close", () => {
 });
 
 // ---------- Acciones ----------
+const hablo = {}; // para no mandar dos veces el mismo aviso por un doble toque
 const nino = (id) => D.ninos.find((n) => n.id === id);
 const tarea = (n, id) => nino(n).tareas.find((t) => t.id === id);
 const guardarClave = (d) => { const clave = nuevaClave(); return store.poner("codigos/" + idClave(clave), { ...d, clave }); };
@@ -391,6 +409,32 @@ const A = {
   },
   cancelar: (d) => store.borrar(`ninos/${yo.quien}/solicitudes/${d.id}`),
   resolver: async (d, b) => { const n = nino(d.n); if (d.v === "aprobada") juego.estallar(...punto(b), 14, 95); aviso(d.v === "aprobada" ? L(`Aprobaste el tiempo de ${n.nombre}.`, `Approved for ${n.nombre}.`) : L(`No lo aprobaste. ${n.nombre} conserva sus créditos.`, `Not approved. ${n.nombre} keeps the credits.`)); await store.poner(`ninos/${d.n}/solicitudes/${d.id}`, { estado: d.v, por: yo.quien, resuelta: Date.now(), fecha: iso() }); },
+  alexa: async (d) => {
+    const n = nino(d.n), l = vencidas(n).filter((t) => !d.id || t.id === d.id), p = conAlexa(n), k = `${d.n}/${d.id || ""}`;
+    if (!l.length || !p) return pintar();
+    if (Date.now() - (hablo[k] || 0) < 8000) return aviso(L("Ya va en camino.", "Already on its way."));
+    hablo[k] = Date.now();
+    aviso(L(`Enviando al Echo de ${n.nombre}…`, `Sending to ${n.nombre}'s Echo…`));
+    try { await alexa.decir(D.alexa.token, p.id, dicho(n, l)); aviso(L(`Enviado al Echo de ${n.nombre}.`, `Sent to ${n.nombre}'s Echo.`)); }
+    catch (e) { delete hablo[k]; aviso(falloAlexa(e)); }
+  },
+  // Voice Monkey no sabe si el Echo de verdad sonó: lo confirma quien está oyendo
+  probarAlexa: async (d) => {
+    const n = nino(d.n);
+    aviso(L("Enviando la prueba…", "Sending the test…"));
+    try {
+      const p = alexa.deQuien(await alexa.parlantes(D.alexa.token), n.nombre);
+      if (!p) return aviso(L(`En Voice Monkey no hay un parlante con el nombre de ${n.nombre}.`, `Voice Monkey has no speaker with ${n.nombre}'s name.`));
+      await alexa.decir(D.alexa.token, p.id, `${n.nombre}, this is a test from your tasks app.`);
+      abrirHoja(`<h2 class="con">${cara(n.id)}${L(`¿Habló el Echo de ${esc(n.nombre)}?`, `Did ${esc(n.nombre)}'s Echo speak?`)}</h2><p>${L("Puede tardar unos segundos.", "It can take a few seconds.")}</p><div class="fila"><button class="gran sol" data-a="hablo" data-n="${n.id}" data-id="${esc(p.id)}" data-v="${esc(p.name)}">${L("Sí", "Yes")}</button><button class="gran claro" data-a="hablo" data-n="${n.id}">${L("No", "No")}</button></div>`);
+    } catch (e) { aviso(falloAlexa(e)); }
+  },
+  hablo: async (d) => {
+    hoja.close();
+    aviso(d.id ? L("Listo. Ya sale el botón en las vencidas.", "Ready. The button now shows on overdue tasks.") : L("Revisa la rutina en la app de Alexa y que el Echo no esté en No molestar.", "Check the routine in the Alexa app and that the Echo isn't on Do Not Disturb."));
+    await store.poner("codigos/" + D.alexa.id, { parlantes: { ...D.alexa.parlantes, [d.n]: d.id ? { id: d.id, nombre: d.v } : null } });
+  },
+  soltarAlexa: () => store.borrar("codigos/" + D.alexa.id),
   nohizo: (d) => { const n = nino(d.n), t = vencidas(n).find((x) => x.id === d.id); if (t) hojaNoHizo(n, t); else pintar(); },
   sihizo: (d) => {
     const n = nino(d.n);
@@ -414,6 +458,16 @@ const A = {
   reiniciar: () => { store.reiniciar(); aviso(L("Volvieron los datos de ejemplo.", "Sample data restored.")); }
 };
 const F = {
+  alexa: async (f, form) => {
+    const token = f.get("token").trim();
+    aviso(L("Conectando…", "Connecting…"));
+    try { await alexa.parlantes(token); }
+    catch (e) { return aviso(e.message === "CLAVE" ? L("Esa clave no sirve. Cópiala otra vez desde Voice Monkey.", "That token doesn't work. Copy it again from Voice Monkey.") : falloAlexa(e)); }
+    form.reset();
+    const id = "alexa" + [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    await store.poner("codigos/" + id, { rol: "alexa", quien: "Alexa", token, parlantes: {} });
+    aviso(L("Conectado. Ahora prueba cada parlante.", "Connected. Now test each speaker."));
+  },
   lado: async (f, form) => {
     const id = form.dataset.n, l = lados[id];
     try {
