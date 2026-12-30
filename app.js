@@ -88,14 +88,14 @@ const vAlexa = () => `<section><h2>Alexa</h2>${!D.alexa?.token ? `<p>${L("Para q
 const vVencidas = () => {
   const l = D.ninos.map((n) => [n, vencidas(n)]).filter(([, v]) => v.length);
   return l.length ? `<section class="vencidas"><h2>${L("Tareas vencidas", "Overdue tasks")}</h2>${l.map(([n, v]) => `<div class="c-${n.color}"><div class="fila"><h3 class="con">${cara(n.id)}${esc(n.nombre)}</h3>${v.length > 1 ? `<span class="acc"><a class="txt" href="${enlace(n, v)}">${L("Recordarle todas", "Remind about all")}</a>${conAlexa(n) ? `<button class="txt" data-a="alexa" data-n="${n.id}">${L("Todas en Alexa", "All on Alexa")}</button>` : ""}</span>` : ""}</div>
-    <ul>${v.map((t) => `<li><button class="ir" data-a="dia" data-f="${t.dias[0]}"><b>${esc(t.titulo)}</b><small>${esc(cuando(t))}</small></button><div class="par"><a class="bot claro ${conAlexa(n) ? "" : "solo"}" href="${enlace(n, [t])}">${L("Recordarle", "Remind")}</a>${conAlexa(n) ? `<button class="bot claro" data-a="alexa" data-n="${n.id}" data-id="${t.id}">${L("Decir en Alexa", "Say on Alexa")}</button>` : ""}<button class="bot" data-a="sihizo" data-n="${n.id}" data-id="${t.id}">${L("Sí la hizo", "It's done")}</button><button class="bot no" data-a="nohizo" data-n="${n.id}" data-id="${t.id}">${L("No la hizo", "Not done")}</button></div></li>`).join("")}</ul></div>`).join("")}</section>` : "";
+    <ul>${v.map((t) => `<li><button class="ir" data-a="dia" data-f="${t.dias[0]}"><b>${esc(t.titulo)}</b><small>${esc(cuando(t))}</small></button><div class="par"><a class="bot naranja ${conAlexa(n) ? "" : "solo"}" href="${enlace(n, [t])}">${L("Recordarle", "Remind")}</a>${conAlexa(n) ? `<button class="bot morado" data-a="alexa" data-n="${n.id}" data-id="${t.id}">${L("Decir en Alexa", "Say on Alexa")}</button>` : ""}<button class="bot verde" data-a="sihizo" data-n="${n.id}" data-id="${t.id}">${L("Sí la hizo", "It's done")}</button><button class="bot no" data-a="nohizo" data-n="${n.id}" data-id="${t.id}">${L("No la hizo", "Not done")}</button></div></li>`).join("")}</ul></div>`).join("")}</section>` : "";
 };
 const queDias = (t, pregunta) => t.dias.length > 1 ? `<fieldset><legend>${pregunta}</legend>${t.dias.map((f) => `<label class="op"><input type="checkbox" name="dias" value="${f}" ${f === t.dias[0] ? "checked" : ""}><span>${f === ui.hoy ? L("Hoy", "Today") : fecha(f).toLocaleDateString(LOC(), { weekday: "short", day: "numeric" })}</span></label>`).join("")}</fieldset>` : `<input type="hidden" name="dias" value="${t.dias[0]}">`;
 function hojaSiHizo(n, t) {
   abrirHoja(`<form data-f="sihizo" data-n="${n.id}" data-id="${t.id}"><h2 class="con">${cara(n.id)}${L("¿Aprobar tarea?", "Approve task?")}</h2>
     <p>${L(`${esc(n.nombre)} completó`, `${esc(n.nombre)} finished`)}: <b>${esc(t.titulo)}</b>${t.dias.length > 1 ? "" : ` (${esc(cuando(t))})`}</p>${queDias(t, L("¿Qué días la hizo?", "Which days?"))}
     <p class="sub">${L(`Gana ${cred(t.creditos)}, ${tiempo(t.creditos)}${t.dias.length > 1 ? ", por cada día" : ""}.`, `Earns ${cred(t.creditos)}, ${tiempo(t.creditos)}${t.dias.length > 1 ? ", for each day" : ""}.`)}</p>
-    <div class="fila"><button class="gran sol">${L("Sí, aprobar", "Yes, approve")}</button><button type="button" class="gran claro" data-a="cerrar">${L("No", "No")}</button></div></form>`);
+    <div class="fila"><button class="gran verde">${L("Sí, aprobar", "Yes, approve")}</button><button type="button" class="gran claro" data-a="cerrar">${L("No", "No")}</button></div></form>`);
 }
 function hojaNoHizo(n, t) {
   abrirHoja(`<form data-f="nohizo" data-n="${n.id}" data-id="${t.id}"><h2>${L(`${esc(n.nombre)} no la hizo`, `${esc(n.nombre)} didn't do it`)}</h2><p>${esc(t.titulo)}${t.dias.length > 1 ? "" : ", " + esc(cuando(t))}</p>
@@ -173,7 +173,7 @@ function vAdulto() {
     : { calendario: vCal, creditos: vCreditos, familia: vFamilia }[ui.tab]();
   return `<div class="adulto"><header class="fila"><h1 class="con">${cara(yo.quien)}${{ calendario: L("Tareas", "Tasks"), creditos: L("Créditos", "Credits"), familia: L("Familia", "Family") }[ui.tab]}</h1><span class="acc">${idiomas()}<button class="txt" data-a="salir">${L("Salir", "Sign out")} (${esc(yo.quien)})</button></span></header>
     <div class="cuerpo">${pend.map((s) => `<section class="pide f-${s.n.color}" data-id="${s.id}"><div class="con">${cara(s.n.id)}${relojes(s.creditos / precio(s.para), 3)}</div><h2>${esc(s.n.nombre)} ${L("quiere", "wants")} ${tiempoDe(s)}: ${esc(act(s.para))}</h2><p>${L(`Usa ${cred(s.creditos)}. Le quedarían ${saldo(s.n)}.`, `Uses ${cred(s.creditos)}, leaving ${saldo(s.n)}.`)}</p><div class="fila">
-      <button class="gran sol" data-a="resolver" data-n="${s.n.id}" data-id="${s.id}" data-v="aprobada">${L("Aprobar", "Approve")}</button><button class="gran borde" data-a="resolver" data-n="${s.n.id}" data-id="${s.id}" data-v="negada">${L("No aprobar", "Don't approve")}</button></div></section>`).join("")}
+      <button class="gran verde" data-a="resolver" data-n="${s.n.id}" data-id="${s.id}" data-v="aprobada">${L("Aprobar", "Approve")}</button><button class="gran borde" data-a="resolver" data-n="${s.n.id}" data-id="${s.id}" data-v="negada">${L("No aprobar", "Don't approve")}</button></div></section>`).join("")}
     ${cuerpo}</div>
     <nav><i class="pastilla" style="left:calc(5px + (100% - 10px) / 3 * ${["calendario", "creditos", "familia"].indexOf(ui.tab)})"></i>${[["calendario", L("Tareas", "Tasks")], ["creditos", L("Créditos", "Credits")], ["familia", L("Familia", "Family")]].map(([k, v]) => `<button data-a="tab" data-v="${k}" aria-current="${ui.tab === k}">${v}</button>`).join("")}</nav></div>`;
 }
@@ -283,7 +283,7 @@ function dibujar() {
   viejos.forEach(([id, v]) => { const e = document.getElementById(id); if (e) e.value = v; });
   altos.forEach(([k, y]) => { const e = $(`[data-lado="${k}"]`); if (e) e.scrollTop = y; });
   if (foco) document.getElementById(foco)?.focus();
-  $("meta[name=theme-color]").content = nino ? (nino.color === "martin" ? "#d3000f" : "#1546c8") : "#ffffff";
+  $("meta[name=theme-color]").content = nino ? (nino.color === "martin" ? "#c42626" : "#0079ae") : "#ffffff";
 }
 let reloj1; const aviso = (t) => { const a = $("#aviso"); a.textContent = t; a.className = "ver"; clearTimeout(reloj1); reloj1 = setTimeout(() => (a.className = ""), 3500); };
 

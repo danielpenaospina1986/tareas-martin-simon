@@ -50,7 +50,7 @@ export function estallar(x, y, cuantos = 10, radio = 70) {
   if (!animado()) return;
   for (let i = 0; i < cuantos; i++) {
     const a = Math.PI * 2 * i / cuantos + Math.random() * .5, r = radio * (.6 + Math.random() * .6);
-    correr(pieza("chispa c" + i % 3, x, y), [
+    correr(pieza("chispa c" + i % 6, x, y), [
       { transform: "translate(-50%,-50%) scale(.3)", opacity: 1 },
       { transform: `translate(calc(-50% + ${Math.cos(a) * r}px),calc(-50% + ${Math.sin(a) * r}px)) scale(1) rotate(${r * 3}deg)`, opacity: 1, offset: .6 },
       { transform: `translate(calc(-50% + ${Math.cos(a) * r * 1.15}px),calc(-50% + ${Math.sin(a) * r + 34}px)) scale(.3) rotate(${r * 4}deg)`, opacity: 0 }
@@ -64,7 +64,7 @@ export function celebrar(zona, espera = 0) {
   const r = zona.getBoundingClientRect(), alto = Math.min(innerHeight, r.bottom);
   for (let i = 0; i < 34; i++) {
     const x = r.left + Math.random() * r.width, giro = (Math.random() - .5) * 900;
-    correr(pieza("chispa c" + i % 3, x, -20), [
+    correr(pieza("chispa c" + i % 6, x, -20), [
       { transform: "translate(-50%,0) rotate(0deg)", opacity: 1 },
       { transform: `translate(calc(-50% + ${(Math.random() - .5) * 120}px),${alto * (.6 + Math.random() * .4)}px) rotate(${giro}deg)`, opacity: 1, offset: .8 },
       { transform: `translate(calc(-50% + ${(Math.random() - .5) * 140}px),${alto + 30}px) rotate(${giro * 1.2}deg)`, opacity: 0 }
